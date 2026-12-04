@@ -1,0 +1,2710 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MultiCalc — World Chronometer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  .wc-wrap, .splash-overlay, body.wc-standalone{
+    --wc-bg:#05070d;
+    --wc-bg-grid: rgba(79,216,196,0.035);
+    --wc-panel:#0d131d;
+    --wc-panel-alt:#121b28;
+    --wc-border:#1e2938;
+    --wc-border-soft:#16202c;
+    --wc-text:#e8edf4;
+    --wc-text-dim:#8b96a8;
+    --wc-text-faint:#5a6577;
+    --wc-measured:#4fd8c4;
+    --wc-measured-glow: rgba(79,216,196,0.4);
+    --wc-resolution:#7fd0e8;
+    --wc-synthetic:#a48cff;
+    --wc-synthetic-glow: rgba(164,140,255,0.45);
+    --wc-warn:#e0a458;
+    --wc-danger:#e06868;
+    --wc-font-mono:'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+    --wc-font-sans:'Manrope', system-ui, -apple-system, sans-serif;
+    --wc-radius: 14px;
+    --wc-radius-sm: 8px;
+  }
+
+  .wc-wrap, .wc-wrap *, .wc-wrap *::before, .wc-wrap *::after,
+  .splash-overlay, .splash-overlay *{ box-sizing:border-box; }
+  body.wc-standalone{ margin:0; padding:0; }
+
+  body.wc-standalone{
+    background:
+      radial-gradient(circle at 20% -10%, rgba(79,216,196,0.07), transparent 40%),
+      radial-gradient(circle at 90% 10%, rgba(164,140,255,0.06), transparent 45%),
+      var(--wc-bg);
+    color: var(--wc-text);
+    font-family: var(--wc-font-sans);
+    min-height: 100vh;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* faint instrument-grid backdrop */
+  body.wc-standalone::before{
+    content:"";
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(var(--wc-bg-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--wc-bg-grid) 1px, transparent 1px);
+    background-size: 42px 42px;
+    pointer-events: none;
+    z-index: 0;
+    mask-image: radial-gradient(circle at 50% 0%, black, transparent 75%);
+  }
+
+  .wc-wrap a{ color: inherit; }
+
+  .wc-wrap{
+    position: relative;
+    z-index: 1;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 20px 18px 64px;
+  }
+
+  /* ---------- Header ---------- */
+  .wc-wrap > header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 6px 2px 22px;
+    border-bottom: 1px solid var(--wc-border-soft);
+    margin-bottom: 28px;
+  }
+  .brand{
+    display:flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .brand .backlink{
+    font-size: 11px;
+    color: var(--wc-text-faint);
+    text-decoration:none;
+    letter-spacing:.04em;
+  }
+  .brand .backlink:hover{ color: var(--wc-measured); }
+  .brand h1{
+    margin:0;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: .01em;
+  }
+  .brand .module-tag{
+    font-family: var(--wc-font-mono);
+    font-size: 11px;
+    color: var(--wc-measured);
+    letter-spacing: .12em;
+    background: rgba(79,216,196,0.08);
+    border: 1px solid rgba(79,216,196,0.25);
+    padding: 2px 7px;
+    border-radius: 5px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+
+  .wc-wrap button:focus-visible,
+  .wc-wrap input:focus-visible,
+  .wc-wrap .zone-toggle:focus-visible{
+    outline: 2px solid var(--wc-resolution);
+    outline-offset: 2px;
+  }
+
+  /* ---------- Section shell ---------- */
+  section.wc-panel{
+    background: linear-gradient(180deg, var(--wc-panel), var(--wc-panel-alt));
+    border: 1px solid var(--wc-border);
+    border-radius: var(--wc-radius);
+    padding: 22px 22px 24px;
+    margin-bottom: 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .wc-eyebrow{
+    font-family: var(--wc-font-mono);
+    font-size: 11px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--wc-text-faint);
+    display:flex;
+    align-items:center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .wc-eyebrow .wc-dot{
+    width:6px; height:6px; border-radius:50%;
+    background: var(--wc-measured);
+    box-shadow: 0 0 8px var(--wc-measured-glow);
+  }
+  h2.section-title{
+    margin: 2px 0 18px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--wc-text-dim);
+    letter-spacing: .02em;
+  }
+
+  /* ---------- Chronometer ---------- */
+  .chrono-row{
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-family: var(--wc-font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align:center;
+  }
+  /* Each value + its own caption live in one column, so the label
+     always sits directly under its number regardless of font size. */
+  .chrono-group{
+    display:flex;
+    flex-direction: column;
+    align-items:center;
+  }
+  .chrono-cap{
+    font-size: 10px;
+    letter-spacing: .08em;
+    margin-top: 6px;
+    white-space: nowrap;
+  }
+  .chrono-main-wrap{
+    display:flex;
+    flex-direction: column;
+    align-items:center;
+  }
+  .chrono-seg{
+    font-size: clamp(30px, 8vw, 54px);
+    font-weight: 700;
+    color: var(--wc-text);
+  }
+  .chrono-sep{
+    font-size: clamp(24px, 6vw, 40px);
+    color: var(--wc-text-faint);
+    padding: 0 1px;
+  }
+  .chrono-sep.wc-decimal-dot{
+    align-self:flex-end;
+    padding-bottom: .08em;
+  }
+  .chrono-sub{
+    font-size: clamp(18px, 4.4vw, 28px);
+    font-weight: 600;
+    color: var(--wc-measured);
+  }
+  .chrono-micro{
+    font-size: clamp(15px, 3.6vw, 22px);
+    font-weight: 600;
+    color: var(--wc-resolution);
+    opacity: .88;
+  }
+  .chrono-nano{
+    font-size: clamp(13px, 3.2vw, 19px);
+    font-weight: 600;
+    color: var(--wc-synthetic);
+    opacity: .8;
+    text-shadow: 0 0 12px var(--wc-synthetic-glow);
+    animation: wc-nanoflicker 1.4s ease-in-out infinite;
+  }
+  @keyframes wc-nanoflicker{
+    0%, 100% { opacity: .55; }
+    50% { opacity: .95; }
+  }
+  .cap-ms{ color: var(--wc-measured); }
+  .cap-us{ color: var(--wc-resolution); }
+  .cap-ns{ color: var(--wc-synthetic); }
+  .cap-hms{ color: var(--wc-text-faint); }
+
+  .zone-line{
+    text-align:center;
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--wc-text-dim);
+  }
+  .zone-line b{ color: var(--wc-text); font-weight:700; }
+  .zone-raw{
+    display:block;
+    font-family: var(--wc-font-mono);
+    font-size: 11px;
+    color: var(--wc-text-faint);
+    margin-top: 3px;
+    letter-spacing: .02em;
+  }
+  .utc-line{
+    text-align:center;
+    margin-top: 4px;
+    font-family: var(--wc-font-mono);
+    font-size: 13px;
+    color: var(--wc-text-faint);
+  }
+
+  .wc-legend{
+    display:flex;
+    justify-content:center;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--wc-border-soft);
+    font-size: 11.5px;
+    color: var(--wc-text-dim);
+  }
+  .wc-legend .wc-legend-item{ display:flex; align-items:center; gap:6px; }
+  .wc-legend .wc-swatch{ width:9px; height:9px; border-radius:50%; }
+  .wc-legend .wc-swatch.measured{ background:var(--wc-measured); box-shadow:0 0 6px var(--wc-measured-glow); }
+  .wc-legend .wc-swatch.resolution{ background:var(--wc-resolution); }
+  .wc-legend .wc-swatch.synthetic{ background:var(--wc-synthetic); box-shadow:0 0 6px var(--wc-synthetic-glow); }
+
+  /* ---------- Earth Age ---------- */
+  .earth-headline{
+    text-align:center;
+  }
+  .earth-number{
+    font-family: var(--wc-font-mono);
+    font-weight:700;
+    font-size: clamp(28px, 7.4vw, 46px);
+    color: var(--wc-measured);
+    letter-spacing: .01em;
+  }
+  .earth-unit{
+    font-size: 15px;
+    color: var(--wc-text-dim);
+    margin-left: 8px;
+    font-weight: 600;
+  }
+  .earth-illustrative{
+    margin-top: 10px;
+    font-family: var(--wc-font-mono);
+    font-size: clamp(13px, 3.4vw, 17px);
+    color: var(--wc-synthetic);
+    opacity: .85;
+  }
+  .earth-uncertainty{
+    margin-top: 16px;
+    font-size: 12.5px;
+    color: var(--wc-text-faint);
+    text-align:center;
+    max-width: 560px;
+    margin-left:auto; margin-right:auto;
+    line-height:1.6;
+  }
+  .earth-uncertainty b{ color: var(--wc-warn); font-weight:700; }
+  .earth-bar-wrap{
+    max-width: 480px;
+    margin: 20px auto 0;
+  }
+  .earth-bar{
+    height: 6px;
+    border-radius: 999px;
+    background: var(--wc-border-soft);
+    overflow:hidden;
+    position:relative;
+  }
+  .earth-bar-fill{
+    position:absolute; inset:0 auto 0 0;
+    width: 32.9%; /* 4.54bn / 13.8bn (age of universe) years */
+    background: linear-gradient(90deg, var(--wc-measured), var(--wc-resolution));
+    border-radius: 999px;
+  }
+  .earth-bar-labels{
+    display:flex; justify-content:space-between;
+    font-family: var(--wc-font-mono);
+    font-size: 10px;
+    color: var(--wc-text-faint);
+    margin-top: 6px;
+  }
+
+  /* ---------- Time zones ---------- */
+  .tz-controls{
+    display:flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .tz-search{
+    flex: 1;
+    min-width: 180px;
+    position: relative;
+  }
+  .tz-search input{
+    width: 100%;
+    background: var(--wc-bg);
+    border: 1px solid var(--wc-border);
+    color: var(--wc-text);
+    font-family: var(--wc-font-sans);
+    font-size: 14px;
+    padding: 10px 14px;
+    border-radius: var(--wc-radius-sm);
+  }
+  .tz-search input::placeholder{ color: var(--wc-text-faint); }
+  .tz-count{
+    font-family: var(--wc-font-mono);
+    font-size: 11px;
+    color: var(--wc-text-faint);
+    display:flex;
+    align-items:center;
+    padding: 0 4px;
+    white-space:nowrap;
+  }
+
+  .tz-groups{ }
+  .tz-continent{
+    border: 1px solid var(--wc-border-soft);
+    border-radius: var(--wc-radius-sm);
+    margin-bottom: 8px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.012);
+  }
+  .zone-toggle{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap: 10px;
+    background: var(--wc-panel-alt);
+    border: none;
+    color: var(--wc-text);
+    padding: 11px 14px;
+    font-family: var(--wc-font-sans);
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    text-align:left;
+  }
+  .zone-toggle .n{
+    font-family: var(--wc-font-mono);
+    font-weight: 600;
+    color: var(--wc-text-faint);
+    font-size: 11px;
+  }
+  .zone-toggle .wc-caret{
+    transition: transform .15s ease;
+    color: var(--wc-text-faint);
+    font-size: 11px;
+  }
+  .tz-continent.open .wc-caret{ transform: rotate(90deg); }
+  .tz-list{
+    display:none;
+  }
+  .tz-continent.open .tz-list{ display:block; }
+  .tz-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap: 10px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--wc-border-soft);
+    font-size: 13px;
+  }
+  .tz-name{
+    color: var(--wc-text-dim);
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .tz-name b{
+    color: var(--wc-text);
+    font-weight:600;
+    display:block;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .tz-country{
+    display:block;
+    font-size: 11px;
+    color: var(--wc-text-faint);
+    margin-top: 1px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .tz-time{
+    font-family: var(--wc-font-mono);
+    color: var(--wc-measured);
+    font-weight: 600;
+    white-space:nowrap;
+    display:flex;
+    gap:8px;
+    align-items:baseline;
+  }
+  .tz-offset{
+    font-size: 11px;
+    color: var(--wc-text-faint);
+    font-weight: 500;
+  }
+  .tz-dst{
+    font-size: 9.5px;
+    color: var(--wc-warn);
+    border: 1px solid rgba(224,164,88,0.4);
+    border-radius: 4px;
+    padding: 0 4px;
+    font-family: var(--wc-font-mono);
+  }
+  .tz-empty{
+    padding: 22px 14px;
+    text-align:center;
+    color: var(--wc-text-faint);
+    font-size: 13px;
+  }
+
+  .wc-wrap > footer{
+    margin-top: 30px;
+    text-align:center;
+    font-size: 11.5px;
+    color: var(--wc-text-faint);
+    line-height: 1.7;
+  }
+  .wc-wrap > footer .warn-strip{
+    color: var(--wc-warn);
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .chrono-nano{ animation: none; }
+  }
+
+  .wc-wrap ::selection{ background: var(--wc-synthetic-glow); }
+
+  /* ---------- Splash: device-to-world-servers connect animation ---------- */
+  .splash-overlay{
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: var(--wc-bg);
+    display:flex;
+    flex-direction: column;
+    align-items:center;
+    justify-content:center;
+    transition: opacity .4s ease;
+  }
+  .splash-overlay.hide{
+    opacity: 0;
+    pointer-events: none;
+  }
+  #splashCanvas{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+  }
+  .splash-label{
+    position:relative;
+    z-index:2;
+    text-align:center;
+    font-family: var(--wc-font-mono);
+    pointer-events:none;
+  }
+  .splash-title{
+    font-size: 12px;
+    letter-spacing: .16em;
+    color: var(--wc-measured);
+    text-shadow: 0 0 10px var(--wc-measured-glow);
+  }
+  .splash-sub{
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--wc-text-faint);
+    letter-spacing: .05em;
+  }
+
+  .wc-wrap{ transition: opacity .45s ease, transform .45s ease; }
+  .wc-wrap.pre-reveal{
+    opacity: 0;
+    transform: translateY(10px);
+    /* CSS-only safety net: reveals content on its own even if the
+       splash script fails to run, so the module never gets stuck
+       behind a black screen. */
+    animation: wc-forceReveal 0s 2.6s forwards;
+  }
+  @keyframes wc-forceReveal{ to{ opacity:1; transform:none; } }
+
+  /* Local .screen show/hide rule — mirrors the same rule every other
+     MultiCalc module carries for standalone use. When this file is
+     loaded inside MULTICALC-APP, the app's own (identical-in-effect)
+     .screen rule and its navTo() control visibility instead; this
+     rule is redundant-but-harmless in that context. */
+  .screen{ display:none; }
+  .screen.active{ display:block; }
+
+  @media (prefers-reduced-motion: reduce){
+    .splash-overlay{ transition: opacity .15s ease; }
+    .wc-wrap.pre-reveal{ animation-delay: 0s; }
+  }
+
+  [data-i18n]{ }
+
+  /* ---------- additions ---------- */
+  .res-line{
+    text-align:center;
+    margin-top: 6px;
+    font-family: var(--wc-font-mono);
+    font-size: 11px;
+    color: var(--wc-text-faint);
+    letter-spacing: .02em;
+  }
+  .res-line:empty{ display:none; }
+  /* The back button gets its look from the app's global stylesheet; when the
+     module is opened on its own there is none, so give it one (standalone only). */
+  body.wc-standalone .back-btn{
+    background: none; border: 0; padding: 0; cursor: pointer;
+    font: inherit; font-size: 11px; letter-spacing: .04em;
+    color: var(--wc-text-faint);
+  }
+  body.wc-standalone .back-btn:hover{ color: var(--wc-measured); }
+
+  /* =====================================================================
+     FEATURES: Favorite Cities (wc-favorites.js), Time Zone Converter
+     (wc-converter.js), shared city picker (wc-picker.js).
+     Everything is prefixed wc-* and built from the module's own tokens.
+     ===================================================================== */
+  section.wc-feature[hidden]{ display:none; }
+
+  /* ---------- shared: buttons & chips ---------- */
+  .wc-btn{
+    font-family: var(--wc-font-sans);
+    font-size: 13px; font-weight: 700;
+    padding: 0 14px; min-height: 40px;
+    border-radius: var(--wc-radius-sm);
+    border: 1px solid var(--wc-border);
+    background: var(--wc-panel-alt);
+    color: var(--wc-text);
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: border-color .15s ease, background .15s ease, color .15s ease, transform .1s ease;
+  }
+  .wc-btn:hover{ border-color: var(--wc-measured); }
+  .wc-btn:active{ transform: scale(.97); }
+  .wc-btn-ghost{ background: transparent; }
+  .wc-btn-primary{ background: rgba(79,216,196,0.10); border-color: rgba(79,216,196,0.55); color: var(--wc-measured); }
+  .wc-btn[aria-pressed="true"]{ border-color: var(--wc-measured); color: var(--wc-measured); }
+
+  .wc-chip{
+    font-family: var(--wc-font-mono);
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--wc-border);
+    color: var(--wc-text-dim);
+    background: rgba(255,255,255,0.02);
+    white-space: nowrap;
+  }
+  .wc-chip-dst{ color: var(--wc-warn); border-color: rgba(224,164,88,0.45); background: rgba(224,164,88,0.07); }
+  .wc-chip-day.is-next{ color: var(--wc-synthetic); border-color: rgba(164,140,255,0.45); background: rgba(164,140,255,0.08); }
+  .wc-chip-day.is-prev{ color: var(--wc-resolution); border-color: rgba(127,208,232,0.4); background: rgba(127,208,232,0.07); }
+  .wc-chip-quick{ cursor: pointer; font-family: var(--wc-font-sans); font-size: 13px; font-weight: 600; padding: 8px 14px; color: var(--wc-text); }
+  .wc-chip-quick:hover{ border-color: var(--wc-measured); color: var(--wc-measured); }
+
+  /* ---------- city picker ---------- */
+  .wc-pick{ position: relative; min-width: 0; }
+  .wc-pick-btn{
+    width: 100%;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    text-align: left;
+    background: var(--wc-bg);
+    border: 1px solid var(--wc-border);
+    color: var(--wc-text);
+    font-family: var(--wc-font-sans);
+    padding: 9px 12px; min-height: 48px;
+    border-radius: var(--wc-radius-sm);
+    cursor: pointer;
+    transition: border-color .15s ease;
+  }
+  .wc-pick-btn:hover, .wc-pick.open .wc-pick-btn{ border-color: var(--wc-measured); }
+  .wc-pick-btn-main{ min-width: 0; }
+  .wc-pick-btn-main b{ display: block; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc-pick-btn-main i{ display: block; font-style: normal; font-family: var(--wc-font-mono); font-size: 11px; color: var(--wc-text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc-pick-caret{ color: var(--wc-text-faint); display: inline-flex; transition: transform .28s ease; }
+  .wc-pick.open .wc-pick-caret{ transform: rotate(180deg); }
+
+  .wc-pick-toggle{ display: contents; }
+  .wc-pick-toggle .wc-pick-btn{
+    width: auto; min-height: 40px; margin-bottom: 10px; justify-content: flex-start;
+    background: rgba(79,216,196,0.10); border-color: rgba(79,216,196,0.55); color: var(--wc-measured);
+  }
+  .wc-pick-toggle .wc-pick-btn-main{ display: flex; align-items: center; gap: 8px; }
+  .wc-pick-toggle .wc-pick-btn-main b{ font-size: 13px; }
+  .wc-pick-btn-ic{ display: inline-flex; }
+  .wc-pick-toggle .wc-pick-caret{ display: none; }
+  .wc-pick-toggle .wc-pick-panel{ order: 5; flex: 0 0 100%; }
+
+  .wc-pick-panel{
+    display: grid; grid-template-rows: 0fr;
+    opacity: 0; visibility: hidden;
+    transition: grid-template-rows .3s cubic-bezier(.2,.8,.2,1), opacity .22s ease, visibility 0s linear .3s;
+  }
+  .wc-pick.open .wc-pick-panel{ grid-template-rows: 1fr; opacity: 1; visibility: visible; transition-delay: 0s; }
+  .wc-pick-inner{ min-height: 0; overflow: hidden; }
+  .wc-pick-box{
+    margin-top: 8px;
+    border: 1px solid var(--wc-border);
+    border-radius: var(--wc-radius-sm);
+    background: var(--wc-panel);
+    padding: 10px 10px 0;
+  }
+  .wc-pick-toggle .wc-pick-box{ margin-top: 0; margin-bottom: 10px; }
+  .wc-pick-search{ position: relative; }
+  .wc-pick-search-ic{ position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--wc-text-faint); display: inline-flex; pointer-events: none; }
+  .wc-pick-search input{
+    width: 100%;
+    background: var(--wc-bg);
+    border: 1px solid var(--wc-border);
+    color: var(--wc-text);
+    font-family: var(--wc-font-sans);
+    font-size: 16px;               /* 16px keeps iOS from zooming the page on focus */
+    padding: 10px 12px 10px 34px;
+    border-radius: var(--wc-radius-sm);
+  }
+  .wc-pick-search input::placeholder{ color: var(--wc-text-faint); }
+  .wc-pick-chips{ display: flex; gap: 6px; overflow-x: auto; padding: 10px 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .wc-pick-chips::-webkit-scrollbar{ display: none; }
+  .wc-pick-chip{
+    flex: 0 0 auto; cursor: pointer;
+    font-family: var(--wc-font-sans); font-size: 12px; font-weight: 700;
+    padding: 6px 12px; border-radius: 999px;
+    background: transparent; color: var(--wc-text-dim);
+    border: 1px solid var(--wc-border);
+  }
+  .wc-pick-chip.is-on{ color: var(--wc-measured); border-color: var(--wc-measured); background: rgba(79,216,196,0.08); }
+  .wc-pick-list{
+    max-height: min(340px, 52vh);
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    margin: 0 -10px;
+    border-top: 1px solid var(--wc-border-soft);
+  }
+  .wc-pick-group{
+    position: sticky; top: 0; z-index: 1;
+    background: var(--wc-panel-alt);
+    font-family: var(--wc-font-mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--wc-text-faint);
+    padding: 7px 14px;
+  }
+  .wc-pick-row{
+    width: 100%; min-height: 48px;
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px;
+    background: transparent; border: 0; border-bottom: 1px solid var(--wc-border-soft);
+    color: var(--wc-text); text-align: left; cursor: pointer;
+    font-family: var(--wc-font-sans);
+    position: relative;
+  }
+  .wc-pick-row:hover{ background: rgba(79,216,196,0.06); }
+  .wc-pick-row.is-on::before{ content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--wc-measured); }
+  .wc-pick-nm{ min-width: 0; flex: 1; }
+  .wc-pick-nm b{ display: block; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc-pick-nm i{ display: block; font-style: normal; font-size: 11.5px; color: var(--wc-text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc-pick-rt{ text-align: right; font-family: var(--wc-font-mono); flex: 0 0 auto; }
+  .wc-pick-rt em{ font-style: normal; font-size: 13px; color: var(--wc-text); display: block; }
+  .wc-pick-rt small{ font-size: 10.5px; color: var(--wc-text-faint); }
+  .wc-pick-check{
+    flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%;
+    border: 1px solid var(--wc-border); color: transparent;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .wc-pick-row.is-on .wc-pick-check{ background: var(--wc-measured); border-color: var(--wc-measured); color: #04120f; }
+  .wc-pick-none{ padding: 18px 14px; color: var(--wc-text-dim); font-size: 13px; }
+  .wc-pick-foot{ padding: 4px 0 10px; text-align: center; }
+  .wc-pick-hint{ padding: 10px 6px 0; font-size: 12px; color: var(--wc-text-faint); }
+  .wc-pick-more{ margin-top: 8px; cursor: pointer; font-family: var(--wc-font-sans); font-size: 12.5px; font-weight: 700; color: var(--wc-measured); background: transparent; border: 1px solid rgba(79,216,196,0.4); border-radius: 999px; padding: 8px 16px; }
+
+  /* ---------- Favorite Cities ---------- */
+  .wc-fav-bar-row{ display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; margin-bottom: 6px; }
+  .wc-fav-pickmount{ display: contents; }
+  .wc-fav-bar-row > .wc-btn{ margin-bottom: 10px; }
+  .wc-fav-count{ margin: 0 0 10px auto; font-family: var(--wc-font-mono); font-size: 11px; color: var(--wc-text-faint); }
+
+  .wc-fav-grid{ display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .wc-fav-card{
+    --wc-tint: transparent;
+    position: relative; overflow: hidden;
+    background: linear-gradient(180deg, var(--wc-panel-alt), var(--wc-panel));
+    border: 1px solid var(--wc-border);
+    border-radius: var(--wc-radius);
+    padding: 14px 14px 12px;
+    transition: border-color .5s ease, box-shadow .5s ease;
+  }
+  .wc-fav-card::before{
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(120% 90% at 100% 0%, var(--wc-tint), transparent 62%);
+    transition: opacity .5s ease;
+  }
+  .wc-fav-card > *{ position: relative; }
+  .wc-fav-card.is-day{ --wc-tint: rgba(224,164,88,0.13); border-color: rgba(224,164,88,0.34); }
+  .wc-fav-card.is-dawn, .wc-fav-card.is-dusk{ --wc-tint: rgba(164,140,255,0.14); border-color: rgba(164,140,255,0.36); }
+  .wc-fav-card.is-night{ --wc-tint: rgba(127,208,232,0.06); }
+
+  .wc-fav-top{ display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .wc-fav-name{ min-width: 0; }
+  .wc-fav-name b{ display: block; font-size: 15px; font-weight: 800; color: var(--wc-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc-fav-name span{ display: block; font-size: 12px; color: var(--wc-text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc-fav-sun{ display: flex; align-items: center; gap: 6px; flex: 0 0 auto; font-family: var(--wc-font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--wc-text-faint); }
+  .wc-fav-sun-ic{ display: inline-flex; }
+  .wc-fav-card.is-day .wc-fav-sun{ color: var(--wc-warn); }
+  .wc-fav-card.is-dawn .wc-fav-sun, .wc-fav-card.is-dusk .wc-fav-sun{ color: var(--wc-synthetic); }
+  .wc-fav-card.is-night .wc-fav-sun{ color: var(--wc-resolution); }
+
+  .wc-fav-time{ display: flex; align-items: baseline; margin-top: 10px; font-family: var(--wc-font-mono); }
+  .wc-fav-hm{ font-size: clamp(30px, 8vw, 38px); font-weight: 600; letter-spacing: -.02em; color: var(--wc-text); }
+  .wc-fav-ss{ font-size: 16px; color: var(--wc-measured); margin-left: 3px; }
+  .wc-fav-date{ font-size: 12.5px; color: var(--wc-text-dim); margin-top: 2px; }
+  .wc-fav-bar{ height: 3px; border-radius: 3px; background: rgba(255,255,255,0.06); margin: 11px 0 10px; overflow: hidden; }
+  .wc-fav-bar i{ display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, rgba(79,216,196,0.15), var(--wc-measured)); transition: width .8s ease; }
+  .wc-fav-meta{ display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .wc-fav-ctl{ display: none; justify-content: flex-end; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--wc-border-soft); }
+  .is-editing .wc-fav-ctl{ display: flex; }
+  .wc-fav-ib{
+    width: 40px; height: 40px; border-radius: var(--wc-radius-sm);
+    border: 1px solid var(--wc-border); background: var(--wc-panel);
+    color: var(--wc-text-dim); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: border-color .15s ease, color .15s ease, transform .1s ease;
+  }
+  .wc-fav-ib:hover:not(:disabled){ border-color: var(--wc-measured); color: var(--wc-measured); }
+  .wc-fav-ib:active:not(:disabled){ transform: scale(.94); }
+  .wc-fav-ib:disabled{ opacity: .3; cursor: default; }
+  .wc-fav-ib-rm:hover:not(:disabled){ border-color: var(--wc-danger); color: var(--wc-danger); }
+
+  .wc-fav-empty{ text-align: center; padding: 26px 16px 22px; border: 1px dashed var(--wc-border); border-radius: var(--wc-radius); }
+  .wc-fav-empty b{ display: block; font-size: 15px; color: var(--wc-text); }
+  .wc-fav-empty p{ margin: 8px auto 14px; max-width: 460px; font-size: 13px; line-height: 1.5; color: var(--wc-text-dim); }
+  .wc-fav-quick{ font-family: var(--wc-font-mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--wc-text-faint); margin-bottom: 8px; }
+  .wc-fav-quick-chips{ display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+
+  @keyframes wc-card-in{ from{ opacity: 0; transform: translateY(10px) scale(.98); } to{ opacity: 1; transform: none; } }
+  @keyframes wc-card-out{ to{ opacity: 0; transform: scale(.94); } }
+  .wc-card-in{ animation: wc-card-in .42s cubic-bezier(.2,.8,.2,1) both; }
+  .wc-card-out{ animation: wc-card-out .22s ease forwards; pointer-events: none; }
+
+  /* ---------- Time Zone Converter ---------- */
+  .wc-conv-grid{ display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: stretch; }
+  .wc-conv-card{
+    background: rgba(255,255,255,0.012);
+    border: 1px solid var(--wc-border-soft);
+    border-radius: var(--wc-radius-sm);
+    padding: 14px; min-width: 0;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .wc-conv-label{ font-family: var(--wc-font-mono); font-size: 11px; letter-spacing: .16em; color: var(--wc-text-faint); }
+  .wc-conv-inputs{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wc-conv-inputs label span{ display: block; font-size: 11px; color: var(--wc-text-dim); margin-bottom: 4px; }
+  .wc-conv-inputs input{
+    width: 100%; min-height: 44px;
+    background: var(--wc-bg); border: 1px solid var(--wc-border);
+    color: var(--wc-text); font-family: var(--wc-font-mono); font-size: 16px;
+    padding: 8px 10px; border-radius: var(--wc-radius-sm);
+    color-scheme: dark;
+  }
+  .wc-conv-inputs input:focus{ border-color: var(--wc-measured); outline: none; }
+  .wc-conv-now{ align-self: flex-start; min-height: 36px; }
+  .wc-conv-swapwrap{ display: flex; align-items: center; justify-content: center; }
+  .wc-conv-swap{
+    width: 48px; height: 48px; border-radius: 50%;
+    border: 1px solid var(--wc-border); background: var(--wc-panel-alt);
+    color: var(--wc-measured); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .5s cubic-bezier(.3,.7,.2,1), border-color .15s ease, box-shadow .15s ease;
+  }
+  .wc-conv-swap:hover{ border-color: var(--wc-measured); box-shadow: 0 0 14px var(--wc-measured-glow); }
+  .wc-conv-swap svg{ display: block; transform: rotate(90deg); }   /* side by side: arrows point sideways */
+  .wc-conv-out{ margin-top: auto; }
+  .wc-conv-out-time{ font-family: var(--wc-font-mono); font-size: clamp(34px, 9vw, 46px); font-weight: 600; letter-spacing: -.02em; color: var(--wc-measured); line-height: 1.05; }
+  .wc-conv-out-date{ font-size: 13.5px; color: var(--wc-text-dim); margin-top: 4px; }
+  .wc-conv-daychip{
+    display: inline-block; margin-top: 8px; min-height: 0;
+    font-family: var(--wc-font-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 999px; border: 1px solid var(--wc-border); color: var(--wc-text-dim);
+  }
+  .wc-conv-daychip:empty{ display: none; }
+  .wc-conv-daychip.is-next{ color: var(--wc-synthetic); border-color: rgba(164,140,255,0.5); background: rgba(164,140,255,0.08); }
+  .wc-conv-daychip.is-prev{ color: var(--wc-resolution); border-color: rgba(127,208,232,0.45); background: rgba(127,208,232,0.07); }
+
+  .wc-conv-actions{ display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .wc-conv-msg{ margin-top: 14px; font-size: 13px; color: var(--wc-text-dim); padding: 12px 14px; border: 1px dashed var(--wc-border); border-radius: var(--wc-radius-sm); }
+  .wc-conv-result{ margin-top: 14px; border: 1px solid var(--wc-border-soft); border-radius: var(--wc-radius-sm); overflow: hidden; }
+  .wc-conv-row{ display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; padding: 12px 14px; border-top: 1px solid var(--wc-border-soft); align-items: baseline; }
+  .wc-conv-row:first-child{ border-top: 0; }
+  .wc-conv-row .k{ font-family: var(--wc-font-mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--wc-text-faint); }
+  .wc-conv-row .v{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-width: 0; }
+  .wc-conv-row .sub{ grid-column: 2; font-size: 12px; color: var(--wc-text-dim); }
+  .wc-conv-time{ font-family: var(--wc-font-mono); font-size: 20px; font-weight: 600; color: var(--wc-text); }
+  .wc-conv-date{ font-size: 13px; color: var(--wc-text-dim); }
+  .wc-conv-diff{ font-family: var(--wc-font-mono); font-size: 20px; font-weight: 600; color: var(--wc-warn); }
+  .wc-conv-amb{ padding: 10px 14px; font-size: 12.5px; line-height: 1.45; color: var(--wc-warn); background: rgba(224,164,88,0.06); border-top: 1px solid var(--wc-border-soft); }
+  .wc-conv-notice{ margin-top: 14px; border: 1px solid rgba(224,164,88,0.5); background: rgba(224,164,88,0.06); border-radius: var(--wc-radius-sm); padding: 14px; }
+  .wc-conv-notice-t{ display: block; color: var(--wc-warn); font-size: 14px; }
+  .wc-conv-notice p{ margin: 6px 0 10px; font-size: 13px; line-height: 1.5; color: var(--wc-text); }
+  .wc-conv-notice-c{ font-size: 12px; color: var(--wc-text-dim); margin-bottom: 8px; }
+  .wc-conv-notice-opts{ display: grid; gap: 8px; }
+  .wc-conv-opt{
+    text-align: left; cursor: pointer; width: 100%;
+    background: var(--wc-bg); border: 1px solid var(--wc-border); color: var(--wc-text);
+    border-radius: var(--wc-radius-sm); padding: 10px 12px; min-height: 48px;
+    font-family: var(--wc-font-sans);
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .wc-conv-opt b{ display: block; font-size: 13px; }
+  .wc-conv-opt span{ display: block; font-family: var(--wc-font-mono); font-size: 12px; color: var(--wc-text-dim); margin-top: 2px; }
+  .wc-conv-opt:hover{ border-color: var(--wc-warn); }
+  .wc-conv-opt.is-on{ border-color: var(--wc-measured); background: rgba(79,216,196,0.07); }
+  .wc-conv-foot{ margin: 14px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--wc-text-faint); }
+
+  @media (max-width: 720px){
+    .wc-conv-grid{ grid-template-columns: 1fr; gap: 8px; }
+    .wc-conv-swap svg{ transform: none; }                         /* stacked: arrows point up/down */
+    .wc-conv-row{ grid-template-columns: 1fr; }
+    .wc-conv-row .sub{ grid-column: 1; }
+    .wc-fav-grid{ grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .wc-card-in, .wc-card-out{ animation: none; }
+    .wc-pick-panel, .wc-pick-caret, .wc-conv-swap, .wc-fav-bar i, .wc-fav-card, .wc-fav-card::before{ transition: none; }
+  }
+
+  /* ---------- Astronomical Time (wc-astro.js) ---------- */
+  .wc-ast-intro{ margin: 4px 0 14px; font-size: 13px; line-height: 1.55; color: var(--wc-text-dim); max-width: 760px; }
+  .wc-ast-controls{ display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; align-items: end; margin-bottom: 14px; }
+  .wc-ast-lbl{ display: block; font-family: var(--wc-font-mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--wc-text-faint); margin-bottom: 6px; }
+  .wc-ast-daterow{ display: flex; gap: 8px; align-items: center; }
+  .wc-ast-daterow .wc-fav-ib{ width: 44px; height: 44px; flex: 0 0 auto; }
+  .wc-ast-daterow input{
+    flex: 1 1 auto; min-width: 0; min-height: 44px;
+    background: var(--wc-bg); border: 1px solid var(--wc-border); color: var(--wc-text);
+    font-family: var(--wc-font-mono); font-size: 16px; padding: 8px 10px;
+    border-radius: var(--wc-radius-sm); color-scheme: dark;
+  }
+  .wc-ast-daterow input:focus{ border-color: var(--wc-measured); outline: none; }
+  .wc-ast-body{ display: grid; gap: 12px; }
+  .wc-ast-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+  .wc-ast-card{
+    background: rgba(255,255,255,0.012);
+    border: 1px solid var(--wc-border-soft);
+    border-radius: var(--wc-radius-sm);
+    padding: 14px; min-width: 0;
+  }
+  .wc-ast-h{ margin: 0 0 10px; font-size: 12px; font-family: var(--wc-font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--wc-measured); font-weight: 600; }
+  .wc-ast-clock{ display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--wc-border-soft); }
+  .wc-ast-clock:first-of-type{ border-top: 0; }
+  .wc-ast-clock-l{ min-width: 0; }
+  .wc-ast-clock-l b{ display: block; font-size: 13px; font-weight: 700; color: var(--wc-text); }
+  .wc-ast-clock-l span{ display: block; font-size: 11.5px; color: var(--wc-text-faint); margin-top: 1px; }
+  .wc-ast-clock-v{ font-family: var(--wc-font-mono); font-size: 15px; font-weight: 600; color: var(--wc-measured); text-align: right; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 6px; flex: 0 0 auto; max-width: 62%; }
+
+  .wc-ast-bandwrap{ position: relative; margin-top: 4px; }
+  .wc-ast-band{ display: flex; height: 30px; border-radius: 8px; overflow: hidden; border: 1px solid var(--wc-border); }
+  .wc-band{ display: block; height: 100%; flex: 0 0 auto; }
+  .wc-band-day{ background: linear-gradient(180deg, #f2c26b, #e0a458); }
+  .wc-band-civil{ background: linear-gradient(180deg, #b58fe6, #8f78d6); }
+  .wc-band-naut{ background: #4a5fb3; }
+  .wc-band-astro{ background: #26337a; }
+  .wc-band-night{ background: #0b1022; }
+  .wc-ast-legend .wc-band, .wc-ast-ev .wc-band{ width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.12); flex: 0 0 auto; }
+  .wc-ast-now{ position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--wc-measured); box-shadow: 0 0 8px var(--wc-measured-glow); border-radius: 2px; display: none; }
+  .wc-ast-noonmark{ position: absolute; top: -6px; width: 8px; height: 8px; margin-left: -4px; background: var(--wc-warn); transform: rotate(45deg); border-radius: 2px; }
+  .wc-ast-ticks{ position: relative; height: 18px; margin-top: 6px; font-family: var(--wc-font-mono); font-size: 10.5px; color: var(--wc-text-faint); }
+  .wc-ast-ticks span{ position: absolute; transform: translateX(-50%); }
+  .wc-ast-ticks span:first-child{ transform: none; }
+  .wc-ast-ticks span:last-child{ transform: translateX(-100%); }
+  .wc-ast-legend{ display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 12px; font-size: 11.5px; color: var(--wc-text-dim); }
+  .wc-ast-leg{ display: inline-flex; align-items: center; gap: 6px; }
+  .wc-ast-events{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 18px; }
+  .wc-ast-ev{ display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--wc-border-soft); font-size: 13px; }
+  .wc-ast-ev-l{ flex: 1 1 auto; color: var(--wc-text-dim); min-width: 0; }
+  .wc-ast-ev-v{ font-family: var(--wc-font-mono); font-weight: 600; color: var(--wc-text); }
+  .wc-ast-stats{ margin-top: 8px; }
+
+  .wc-ast-svgbox{ display: flex; justify-content: center; }
+  .wc-ast-svg{ width: 100%; height: auto; max-height: 250px; }
+  .wc-ast-cap{ margin: 8px 0 6px; font-size: 12px; line-height: 1.5; color: var(--wc-text-dim); }
+  .wc-ast-readout{ font-family: var(--wc-font-mono); font-size: 11.5px; line-height: 1.55; color: var(--wc-measured); }
+  .wc-ast-ring{ fill: none; stroke: var(--wc-border); stroke-width: 1.5; }
+  .wc-ast-tick{ stroke: var(--wc-text-faint); stroke-width: 1; }
+  .wc-ast-tk{ font-family: var(--wc-font-mono); font-size: 9px; fill: var(--wc-text-faint); }
+  .wc-ast-earth{ fill: var(--wc-panel-alt); stroke: var(--wc-border); stroke-width: 1.5; }
+  .wc-ast-l-sun{ stroke: var(--wc-warn); stroke-width: 2.5; stroke-linecap: round; }
+  .wc-ast-d-sun{ fill: var(--wc-warn); }
+  .wc-ast-l-mer{ stroke: var(--wc-measured); stroke-width: 2.5; stroke-linecap: round; }
+  .wc-ast-d-mer{ fill: var(--wc-measured); }
+  .wc-ast-d-now{ fill: var(--wc-synthetic); }
+  .wc-ast-d-gn{ fill: var(--wc-text); }
+  .wc-ast-night{ fill: #0a0e18; stroke: var(--wc-border); stroke-width: 1.5; }
+  .wc-ast-lit{ fill: rgba(224,164,88,0.30); }
+  .wc-ast-rays line{ stroke: var(--wc-warn); stroke-width: 1.6; stroke-dasharray: 5 4; }
+  .wc-ast-ref{ stroke: var(--wc-border); stroke-width: 1; stroke-dasharray: 3 4; }
+  .wc-ast-axis{ stroke: var(--wc-measured); stroke-width: 2.2; stroke-linecap: round; }
+  .wc-ast-eq{ stroke: var(--wc-resolution); stroke-width: 1.6; stroke-dasharray: 4 3; }
+  .wc-ast-shadow{ stroke: var(--wc-text); stroke-width: 3; stroke-linecap: round; opacity: .85; }
+  .wc-ast-eotchart{ margin-top: 2px; }
+  .wc-ast-curve{ fill: none; stroke: var(--wc-measured); stroke-width: 2; stroke-linejoin: round; }
+  .wc-ast-zero{ stroke: var(--wc-text-faint); stroke-width: 1; }
+  .wc-ast-grid line, line.wc-ast-grid{ stroke: var(--wc-border-soft); stroke-width: 1; }
+  .wc-ast-selline{ stroke: var(--wc-synthetic); stroke-width: 1.2; stroke-dasharray: 3 3; }
+
+  .wc-ast-acc{ border-top: 1px solid var(--wc-border-soft); }
+  .wc-ast-acc-b{
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left;
+    background: transparent; border: 0; color: var(--wc-text); cursor: pointer;
+    font-family: var(--wc-font-sans); font-size: 13.5px; font-weight: 700; padding: 12px 0; min-height: 44px;
+  }
+  .wc-ast-acc-c{ color: var(--wc-text-faint); display: inline-flex; transition: transform .28s ease; }
+  .wc-ast-acc.open .wc-ast-acc-c{ transform: rotate(180deg); color: var(--wc-measured); }
+  .wc-ast-acc-p{ display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2,.8,.2,1); }
+  .wc-ast-acc.open .wc-ast-acc-p{ grid-template-rows: 1fr; }
+  .wc-ast-acc-p > div{ min-height: 0; overflow: hidden; }
+  .wc-ast-acc-p p{ margin: 0 0 14px; font-size: 13px; line-height: 1.6; color: var(--wc-text-dim); }
+
+  @media (max-width: 720px){
+    .wc-ast-controls{ grid-template-columns: 1fr; }
+    .wc-ast-clock-v{ max-width: 56%; font-size: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .wc-ast-acc-p, .wc-ast-acc-c{ transition: none; }
+  }
+
+  /* =====================================================================
+     Geochronology: Geological Time Explorer (wc-geotime.js), Radiometric
+     Dating Lab (wc-radiometric.js), richer charts everywhere.
+     ===================================================================== */
+  .wc-geo-bar{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .wc-geo-back{ margin-left: auto; min-height: 34px; }
+  .wc-geo-back:disabled{ opacity: .35; cursor: default; }
+  .wc-geo-chart{ padding: 0 16px; }
+  .wc-geo-plot{ position: relative; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+  .wc-geo-row{ position: relative; height: 34px; margin-bottom: 4px; overflow: hidden; transition: height .45s cubic-bezier(.2,.8,.2,1), margin .45s ease, opacity .35s ease; }
+  .wc-geo-row.is-hidden{ height: 0; margin-bottom: 0; opacity: 0; pointer-events: none; }
+  .wc-geo-seg{
+    position: absolute; top: 0; bottom: 0; padding: 0 4px; border: 0; border-right: 1px solid rgba(0,0,0,0.35);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--wc-font-sans); font-size: 11.5px; font-weight: 700;
+    cursor: pointer; overflow: hidden; white-space: nowrap;
+    transition: left .65s cubic-bezier(.2,.8,.2,1), width .65s cubic-bezier(.2,.8,.2,1), filter .15s ease;
+  }
+  .wc-geo-seg span{ overflow: hidden; text-overflow: ellipsis; }
+  .wc-geo-seg.is-tiny span{ display: none; }
+  .wc-geo-seg:hover{ filter: brightness(1.12); }
+  .wc-geo-seg.is-sel{ box-shadow: inset 0 0 0 2px #fff; z-index: 2; }
+  .wc-geo-unc{
+    position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 3;
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,0.75) 0 2px, rgba(0,0,0,0.45) 2px 4px);
+    transition: left .65s cubic-bezier(.2,.8,.2,1), width .65s cubic-bezier(.2,.8,.2,1);
+  }
+  .wc-geo-events{ position: relative; margin-top: 6px; }
+  .wc-geo-ev{
+    position: absolute; width: 14px; height: 14px; margin-left: -7px; padding: 0;
+    border-radius: 50%; border: 2px solid var(--wc-bg); cursor: pointer;
+    transition: left .65s cubic-bezier(.2,.8,.2,1), top .65s cubic-bezier(.2,.8,.2,1), transform .15s ease;
+  }
+  .wc-geo-ev:hover, .wc-geo-ev.is-sel{ transform: scale(1.35); box-shadow: 0 0 0 2px rgba(255,255,255,0.8); z-index: 3; }
+  .wc-geo-k-extinction{ border-radius: 3px; transform: rotate(45deg); }
+  .wc-geo-k-extinction:hover, .wc-geo-k-extinction.is-sel{ transform: rotate(45deg) scale(1.35); }
+  .wc-geo-range{ position: absolute; height: 3px; border-radius: 2px; opacity: .55; pointer-events: none; transition: left .65s cubic-bezier(.2,.8,.2,1), width .65s cubic-bezier(.2,.8,.2,1); }
+  .wc-geo-axis{ position: relative; height: 20px; margin-top: 4px; border-top: 1px solid var(--wc-border); }
+  .wc-geo-tick{ position: absolute; top: 4px; transform: translateX(-50%); font-family: var(--wc-font-mono); font-size: 10.5px; color: var(--wc-text-faint); white-space: nowrap; transition: left .65s cubic-bezier(.2,.8,.2,1); }
+  .wc-geo-cursor{ position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,0.8); pointer-events: none; display: none; z-index: 4; }
+  .wc-geo-curtxt{ min-height: 20px; margin-top: 8px; font-family: var(--wc-font-mono); font-size: 12px; color: var(--wc-measured); }
+  .wc-geo-kinds{ display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  .wc-geo-kind{ display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font-family: var(--wc-font-sans); font-size: 12px; font-weight: 700; padding: 6px 11px; border-radius: 999px; background: transparent; color: var(--wc-text-faint); border: 1px solid var(--wc-border); }
+  .wc-geo-kind i{ width: 9px; height: 9px; border-radius: 50%; display: inline-block; opacity: .4; }
+  .wc-geo-kind.is-on{ color: var(--wc-text); }
+  .wc-geo-kind.is-on i{ opacity: 1; }
+  .wc-geo-info{ margin: 12px 0; }
+  .wc-geo-ihead{ display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .wc-geo-ihead b{ font-size: 16px; }
+  .wc-geo-sw{ width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.25); display: inline-block; }
+  .wc-geo-irow{ display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; padding: 7px 0; border-top: 1px solid var(--wc-border-soft); align-items: baseline; }
+  .wc-geo-irow .k{ font-family: var(--wc-font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--wc-text-faint); }
+  .wc-geo-irow .v{ font-family: var(--wc-font-mono); font-size: 13px; color: var(--wc-text); min-width: 0; }
+  .wc-geo-chips{ display: flex; flex-wrap: wrap; gap: 6px; }
+  .wc-geo-evchip{ cursor: pointer; font-family: var(--wc-font-sans); }
+  .wc-geo-info > .wc-btn{ margin-top: 10px; }
+  .wc-geo-cert-firm{ color: var(--wc-measured); border-color: rgba(79,216,196,0.5); }
+  .wc-geo-cert-estimate{ color: var(--wc-warn); border-color: rgba(224,164,88,0.5); }
+  .wc-geo-cert-debated{ color: var(--wc-danger); border-color: rgba(255,107,107,0.5); }
+  .wc-geo-arc{ fill: none; stroke-width: 14; stroke-dasharray: 100; stroke-dashoffset: 100; animation: wc-geo-draw 1.4s cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes wc-geo-draw{ to{ stroke-dashoffset: 0; } }
+  .wc-geo-clocktime{ font-family: var(--wc-font-mono); font-size: 21px; font-weight: 600; fill: var(--wc-text); }
+  .wc-geo-hand{ transition: transform .35s ease; }
+
+  /* ---------- radiometric lab ---------- */
+  .wc-rad-chart{ touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+  .wc-rad-slider{ width: 100%; margin-top: 8px; accent-color: var(--wc-measured); }
+  .wc-rad-parent{ fill: none; stroke: var(--wc-measured); stroke-width: 2.6; stroke-linecap: round; }
+  .wc-rad-daughter{ fill: none; stroke: var(--wc-warn); stroke-width: 2.6; stroke-linecap: round; }
+  .wc-rad-other{ fill: none; stroke: var(--wc-text-faint); stroke-width: 1.6; stroke-dasharray: 4 3; }
+  .wc-rad-limit{ fill: rgba(255,107,107,0.08); }
+  .wc-rad-half{ stroke: var(--wc-text-faint); stroke-width: 1; stroke-dasharray: 4 3; }
+  .wc-rad-now{ stroke: var(--wc-synthetic); stroke-width: 1.4; stroke-dasharray: 3 3; }
+  .wc-rad-dotp{ fill: var(--wc-measured); } .wc-rad-dotd{ fill: var(--wc-warn); }
+  .wc-rad-earth{ stroke: var(--wc-danger); stroke-width: 1; stroke-dasharray: 2 3; }
+  .wc-rad-sample{ fill: var(--wc-synthetic); }
+  .wc-rad-tt{ fill: var(--wc-text-dim); }
+  .wc-rad-svg sup, .wc-pick-chip sup{ font-size: .7em; line-height: 0; }
+
+  /* ---------- richer charts ---------- */
+  .wc-ast-chartbox{ touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+  .wc-eb{ opacity: .55; }
+  .wc-eb-day{ fill: #e0a458; opacity: .22; } .wc-eb-civil{ fill: #8f78d6; opacity: .3; } .wc-eb-naut{ fill: #4a5fb3; opacity: .33; }
+  .wc-eb-astro{ fill: #26337a; opacity: .4; } .wc-eb-night{ fill: #0b1022; opacity: .75; }
+  .wc-ast-thr{ stroke: var(--wc-text-faint); stroke-width: .8; stroke-dasharray: 2 3; }
+  .wc-ast-area{ fill: rgba(224,164,88,0.35); }
+  .wc-ast-noonline{ stroke: var(--wc-warn); stroke-width: 1; stroke-dasharray: 3 3; }
+  .wc-ast-simline{ stroke: var(--wc-synthetic); stroke-width: 1.4; }
+  .wc-ast-simdot{ fill: var(--wc-synthetic); stroke: #fff; stroke-width: 1.4; }
+  .wc-ast-live-dot{ fill: var(--wc-measured); stroke: var(--wc-measured); animation: wc-pulse 1.8s ease-out infinite; }
+  @keyframes wc-pulse{ 0%{ stroke-width: 0; stroke-opacity: .85; } 100%{ stroke-width: 12; stroke-opacity: 0; } }
+  .wc-ast-c-obl{ fill: none; stroke: var(--wc-synthetic); stroke-width: 1.3; stroke-dasharray: 4 3; }
+  .wc-ast-c-ecc{ fill: none; stroke: var(--wc-warn); stroke-width: 1.3; stroke-dasharray: 4 3; }
+  .wc-ast-eot-cross{ stroke: rgba(255,255,255,0.75); stroke-width: 1; }
+  .wc-ast-eot-dot{ fill: #fff; stroke: var(--wc-measured); stroke-width: 2; }
+  .wc-ast-tk-b{ font-weight: 700; fill: var(--wc-text-dim); }
+  .wc-ast-ha{ fill: rgba(224,164,88,0.22); stroke: rgba(224,164,88,0.5); stroke-width: 1; }
+  .wc-ast-ringthin{ fill: none; stroke: var(--wc-border); stroke-width: 1; stroke-dasharray: 2 3; }
+  .wc-ast-sim{ display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+  .wc-ast-sim .wc-btn{ min-height: 38px; }
+  .wc-ast-sim .wc-btn:disabled{ opacity: .4; cursor: default; }
+  .wc-ast-h.is-sim{ color: var(--wc-synthetic); }
+  .wc-fav-spark{ height: 34px; margin: 10px 0 8px; }
+  .wc-fav-spark-svg{ width: 100%; height: 100%; display: block; }
+  .wc-sp-area{ fill: rgba(224,164,88,0.32); } .wc-sp-line{ fill: none; stroke: var(--wc-warn); stroke-width: 1.3; vector-effect: non-scaling-stroke; }
+  .wc-sp-base{ stroke: rgba(255,255,255,0.18); stroke-width: 1; vector-effect: non-scaling-stroke; } .wc-sp-tick{ stroke: rgba(255,255,255,0.06); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .wc-sp-dot{ fill: var(--wc-measured); }
+  .wc-conv-tl{ padding: 10px 14px 4px; border-top: 1px solid var(--wc-border-soft); }
+  .wc-conv-tl .wc-conv-foot{ margin: 4px 0 8px; }
+  .wc-tl-day{ fill: #e0a458; } .wc-tl-civil{ fill: #8f78d6; } .wc-tl-naut{ fill: #4a5fb3; } .wc-tl-astro{ fill: #26337a; } .wc-tl-night{ fill: #0b1022; } .wc-tl-none{ fill: #2a3140; }
+  .wc-tl-mark{ stroke: var(--wc-measured); stroke-width: 1.6; } .wc-tl-dst{ stroke: var(--wc-warn); stroke-width: 1.6; stroke-dasharray: 2 2; }
+
+  /* ---------- Earth-age bar: eon colours, scale and uncertainty ---------- */
+  .earth-bar-eons{ height: 10px; border-radius: 5px; overflow: visible; background: var(--wc-border-soft); }
+  .earth-bar-eons .earth-bar-fill{ display: flex; inset: 0 auto 0 0; background: none; border-radius: 5px; overflow: hidden; animation: wc-bar-grow 1.6s cubic-bezier(.2,.8,.2,1) both; }
+  .earth-bar-eons .earth-bar-fill i{ display: block; height: 100%; }
+  .earth-bar-whisker{ position: absolute; top: -4px; bottom: -4px; left: calc(32.9% - 0.36%); width: 0.72%; min-width: 2px; background: rgba(255,255,255,0.8); border-radius: 1px; }
+  .earth-bar-ticks{ position: relative; height: 14px; margin-top: 4px; font-family: var(--wc-font-mono); font-size: 9.5px; color: var(--wc-text-faint); }
+  .earth-bar-ticks span{ position: absolute; transform: translateX(-50%); }
+  .earth-bar-eons-legend{ display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; margin-top: 8px; font-size: 10.5px; color: var(--wc-text-dim); }
+  .earth-bar-eons-legend i{ display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+  @keyframes wc-bar-grow{ from{ clip-path: inset(0 100% 0 0); } to{ clip-path: inset(0 0 0 0); } }
+
+  @media (max-width: 720px){
+    .wc-geo-irow{ grid-template-columns: 1fr; }
+    .wc-geo-seg{ font-size: 10.5px; padding: 0 2px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .wc-geo-arc{ animation: none; stroke-dashoffset: 0; }
+    .wc-geo-seg, .wc-geo-unc, .wc-geo-ev, .wc-geo-range, .wc-geo-tick, .wc-geo-row, .wc-geo-hand{ transition: none; }
+    .wc-ast-live-dot{ animation: none; }
+    .earth-bar-eons .earth-bar-fill{ animation: none; }
+  }
+</style>
+</head>
+<body class="wc-standalone">
+
+<div id="splashOverlay" class="splash-overlay" style="display:none" aria-hidden="true">
+  <canvas id="splashCanvas"></canvas>
+  <div class="splash-label">
+    <div class="splash-title" data-i18n="splash_syncing">ΑΡΧΙΚΟΠΟΙΗΣΗ ΠΑΓΚΟΣΜΙΟΥ ΧΡΟΝΟΜΕΤΡΗΤΗ</div>
+    <div class="splash-sub" id="splashCount">0 / 0</div>
+  </div>
+</div>
+
+<div class="wc-wrap pre-reveal screen active" id="scr-worldclock">
+
+  <header>
+    <div class="brand">
+      <button class="back-btn" type="button">&larr; <span class="t-back">MultiCalc</span></button>
+      <h1 data-i18n="title">Παγκόσμιος Χρονομετρητής<span class="module-tag">MODULE 13</span></h1>
+    </div>
+  </header>
+
+  <!-- ============ CHRONOMETER ============ -->
+  <section class="wc-panel" aria-labelledby="chrono-title">
+    <div class="wc-eyebrow"><span class="wc-dot"></span><span data-i18n="chrono_eyebrow">ΤΟΠΙΚΟΣ ΧΡΟΝΟΣ · ΖΩΝΤΑΝΟ</span></div>
+    <h2 class="section-title" id="chrono-title" data-i18n="chrono_title">Master Chronometer</h2>
+
+    <div class="chrono-row" id="chronoRow">
+      <div class="chrono-main-wrap">
+        <div>
+          <span class="chrono-seg" id="segH">--</span><span class="chrono-sep">:</span><span class="chrono-seg" id="segM">--</span><span class="chrono-sep">:</span><span class="chrono-seg" id="segS">--</span>
+        </div>
+        <div class="chrono-cap cap-hms" data-i18n="cap_hms">ώρες : λεπτά : δευτ.</div>
+      </div>
+      <span class="chrono-sep wc-decimal-dot">.</span>
+      <div class="chrono-group">
+        <span class="chrono-sub" id="segMs">---</span>
+        <div class="chrono-cap cap-ms" data-i18n="cap_ms">ms</div>
+      </div>
+      <div class="chrono-group">
+        <span class="chrono-micro" id="segUs">---</span>
+        <div class="chrono-cap cap-us" data-i18n="cap_us">μs</div>
+      </div>
+      <div class="chrono-group">
+        <span class="chrono-nano" id="segNs">---</span>
+        <div class="chrono-cap cap-ns" data-i18n="cap_ns">ns</div>
+      </div>
+    </div>
+
+    <div class="zone-line">
+      <span data-i18n="zone_guess_label">Πιθανή τοποθεσία:</span> <b id="zoneGuess">—</b>
+      <span class="zone-raw" id="zoneRaw"></span>
+    </div>
+    <div class="utc-line" id="utcLine">UTC —</div>
+    <div class="res-line" id="resLine"></div>
+
+    <div class="wc-legend">
+      <div class="wc-legend-item"><span class="wc-swatch measured"></span><span data-i18n="legend_measured">μετρημένο (ρολόι συστήματος)</span></div>
+      <div class="wc-legend-item"><span class="wc-swatch resolution"></span><span data-i18n="legend_resolution">περιορισμένης ανάλυσης browser</span></div>
+      <div class="wc-legend-item"><span class="wc-swatch synthetic"></span><span data-i18n="legend_synthetic">υπολογισμένο, όχι πραγματικό</span></div>
+    </div>
+  </section>
+
+  <!-- ============ FAVORITE CITIES (wc-favorites.js) ============ -->
+  <section class="wc-panel wc-feature" id="wcFavPanel" hidden></section>
+
+  <!-- ============ TIME ZONE CONVERTER (wc-converter.js) ============ -->
+  <section class="wc-panel wc-feature" id="wcConvPanel" hidden></section>
+
+  <!-- ============ ASTRONOMICAL TIME (wc-astro.js) ============ -->
+  <section class="wc-panel wc-feature" id="wcAstroPanel" hidden></section>
+
+  <!-- ============ EARTH AGE ============ -->
+  <section class="wc-panel" aria-labelledby="earth-title">
+    <div class="wc-eyebrow"><span class="wc-dot" style="background:var(--wc-synthetic);box-shadow:0 0 8px var(--wc-synthetic-glow)"></span><span data-i18n="earth_eyebrow">ΓΕΩΧΡΟΝΟΛΟΓΙΑ</span></div>
+    <h2 class="section-title" id="earth-title" data-i18n="earth_title">Ηλικία της Γης</h2>
+
+    <div class="earth-headline">
+      <span class="earth-number" id="earthYears">4.540.000.000</span><span class="earth-unit" data-i18n="earth_years_unit">χρόνια</span>
+    </div>
+    <div class="earth-illustrative" id="earthIllustrative">+ 000ημ 00:00:00</div>
+
+    <div class="earth-bar-wrap">
+      <div class="earth-bar earth-bar-eons"><div class="earth-bar-fill"><i style="flex:540;background:#AE027E" title="Hadean 4.54 – 4.0 Ga"></i><i style="flex:1500;background:#F0047F" title="Archean 4.0 – 2.5 Ga"></i><i style="flex:1961.2;background:#F73563" title="Proterozoic 2.5 Ga – 538.8 Ma"></i><i style="flex:538.8;background:#9AD9DD" title="Phanerozoic 538.8 Ma – today"></i></div><b class="earth-bar-whisker" title="4.54 ± 0.05 Ga"></b></div>
+      <div class="earth-bar-ticks"><span style="left:0.00%">0</span><span style="left:14.49%">2</span><span style="left:28.99%">4</span><span style="left:43.48%">6</span><span style="left:57.97%">8</span><span style="left:72.46%">10</span><span style="left:86.96%">12</span></div>
+      <div class="earth-bar-eons-legend"><span><i style="background:#AE027E"></i>Hadean</span><span><i style="background:#F0047F"></i>Archean</span><span><i style="background:#F73563"></i>Proterozoic</span><span><i style="background:#9AD9DD"></i>Phanerozoic</span></div>
+      <div class="earth-bar-labels">
+        <span>0</span>
+        <span data-i18n="earth_bar_now">σήμερα, ~4,54 δισ. έτη</span>
+        <span data-i18n="earth_bar_universe">13,8 δισ.</span>
+      </div>
+    </div>
+
+    <p class="earth-uncertainty" data-i18n="earth_disclaimer">
+      Το <b>4,54 δισ. έτη</b> είναι πραγματική επιστημονική εκτίμηση (ραδιοχρονολόγηση ζιρκονίων &amp; μετεωριτών, αβεβαιότητα ±50 εκατ. έτη) — αυτό το νούμερο είναι σωστό. Μόνο ο μικρός μετρητής ημερών/ωρών/δευτερολέπτων από κάτω είναι <b>διακοσμητικός</b>: δείχνει ψευδο-ακρίβεια δευτερολέπτου που δεν στηρίζεται πουθενά, αφού η πραγματική αβεβαιότητα είναι εκατομμύρια χρόνια.
+    </p>
+  </section>
+
+  <!-- ============ GEOLOGICAL TIME EXPLORER (wc-geotime.js) ============ -->
+  <section class="wc-panel wc-feature" id="wcGeoPanel" hidden></section>
+
+  <!-- ============ RADIOMETRIC DATING LAB (wc-radiometric.js) ============ -->
+  <section class="wc-panel wc-feature" id="wcRadioPanel" hidden></section>
+
+  <!-- ============ WORLD TIME ZONES ============ -->
+  <section class="wc-panel" aria-labelledby="tz-title">
+    <div class="wc-eyebrow"><span class="wc-dot"></span><span data-i18n="tz_eyebrow">IANA TIME ZONE DATABASE</span></div>
+    <h2 class="section-title" id="tz-title" data-i18n="tz_title">Ζώνες Ώρας — Όλος ο Κόσμος</h2>
+
+    <div class="tz-controls">
+      <div class="tz-search">
+        <input type="text" id="tzSearch" autocomplete="off" spellcheck="false" data-i18n-ph="tz_search_ph" placeholder="Αναζήτηση πόλης, χώρας ή ζώνης...">
+      </div>
+      <div class="tz-count" id="tzCount">— zones</div>
+    </div>
+
+    <div class="tz-groups" id="tzGroups"></div>
+    <div class="tz-empty" id="tzEmpty" style="display:none" data-i18n="tz_empty">Καμία ζώνη δεν ταιριάζει με την αναζήτηση.</div>
+  </section>
+
+  <footer>
+    <div data-i18n="footer_1">MultiCalc · MODULE-13 · World Chronometer — αυτόνομο module, ανοίγει ανεξάρτητα ή μέσα στην εφαρμογή.</div>
+    <div class="warn-strip" data-i18n="footer_2">Τα μs προέρχονται από το performance.now(), μια ξεχωριστή μονοτονική πηγή (όχι από το Date), ευθυγραμμισμένη με το ρολόι συστήματος κατά τον συγχρονισμό· η ανάλυσή της περιορίζεται από τον browser. Τα ns είναι υπολογισμένα, όχι μετρημένα — δείτε το legend.</div>
+  </footer>
+
+  <div class="fun-facts-slot"></div>
+
+</div>
+
+<!-- Feature files live next to this one in the module folder. Order matters: data and pure maths
+     first, then the picker, then the two features; the main script below starts them. -->
+<script src="wc-chart.js"></script>
+<script src="wc-cities.js"></script>
+<script src="wc-solar.js"></script>
+<script src="wc-sidereal.js"></script>
+<script src="wc-geodata.js"></script>
+<script src="wc-picker.js"></script>
+<script src="wc-favorites.js"></script>
+<script src="wc-converter.js"></script>
+<script src="wc-astro.js"></script>
+<script src="wc-geotime.js"></script>
+<script src="wc-radiometric.js"></script>
+
+<script>
+(function(){
+  "use strict";
+
+  /* =========================================================
+     App-context detection. MULTICALC-APP.html initializes a
+     protected MultiCalc.modules.loaded/.failed registry before any
+     module script runs, and boots modules strictly in sequence —
+     so by the time this script executes, that registry reliably
+     tells us whether we're running inside the orchestrated app
+     (injected as one of several screens) or opened standalone as
+     our own page. The two contexts need different behavior for the
+     splash animation and the back button (see below).
+     ========================================================= */
+  var insideApp = !!(window.MultiCalc && window.MultiCalc.modules && window.MultiCalc.modules.loaded);
+
+  /* Where the back button goes when this file is opened on its own (never used in-app).
+     The old hard-coded MULTICALC-APP.html no longer exists; adjust this one line to the
+     real relative path of index.html from the folder this module lives in. */
+  var HOME_URL = '../../index.html';
+
+  /* Standalone safety net: ensure window.MultiCalc exists as a plain
+     object so _splashExit can be attached to it further down without
+     throwing, when this file is opened directly with no orchestrator
+     present. Harmless in-app: the app's protected setter no-ops on
+     this line and the real runtime object is left untouched. */
+  window.MultiCalc = window.MultiCalc || {};
+
+  /* =========================================================
+     SPLASH: decorative world-map boot animation (purely visual: no network sync
+     happens here, the dots are fixed reference cities),
+     played on entering the module and again (in reverse) on
+     leaving it via the back link. Uses only the module's own
+     palette (teal = measured/live, resolution-blue = landed
+     connection, violet = arrival flash) so it reads as part of
+     the same instrument rather than a bolted-on loading screen.
+     Runs in its own scope so nothing here can collide with the
+     rest of the module's variables. Degrades safely: reduced-
+     motion users and any script failure both fall through to an
+     instant reveal (see the CSS wc-forceReveal keyframe too).
+     ========================================================= */
+  (function initSplash(){
+    var overlay = document.getElementById('splashOverlay');
+    var canvas = document.getElementById('splashCanvas');
+    var wrapEl = document.querySelector('.wc-wrap');
+    var countEl = document.getElementById('splashCount');
+    var backlinkEl = document.querySelector('.back-btn');
+    if (!overlay || !canvas || !wrapEl) return;
+
+    var reduceMotion = false;
+    try { reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){}
+
+    if (reduceMotion || !canvas.getContext){
+      // No animation capability at all — reveal immediately in either
+      // context, and never wire up the overlay/exit machinery below.
+      wrapEl.classList.remove('pre-reveal');
+      overlay.style.display = 'none';
+      return;
+    }
+
+    // Approximate [lat, lng] for ~38 major world cities — enough to
+    // read as a real world map when projected, not a random scatter.
+    var NODES = [
+      [51.5,-0.1],[48.9,2.3],[52.5,13.4],[38.0,23.7],[55.8,37.6],[41.0,28.9],
+      [30.0,31.2],[33.6,-7.6],[6.5,3.4],[-1.3,36.8],[-26.2,28.0],
+      [25.2,55.3],[19.1,72.9],[28.6,77.2],[13.8,100.5],[1.35,103.8],
+      [-6.2,106.8],[22.3,114.2],[31.2,121.5],[39.9,116.4],[37.6,127.0],[35.7,139.7],
+      [-33.9,151.2],[-36.8,174.8],[21.3,-157.9],[61.2,-149.9],
+      [34.1,-118.2],[37.8,-122.4],[19.4,-99.1],[40.7,-74.0],[43.7,-79.4],[41.9,-87.6],
+      [4.7,-74.1],[-12.0,-77.0],[-23.5,-46.6],[-34.6,-58.4],[-33.4,-70.7],[64.1,-21.9]
+    ];
+
+    var ctx = canvas.getContext('2d');
+    var dpr = window.devicePixelRatio || 1;
+    var W, H, cx, cy;
+
+    function resize(){
+      var r = overlay.getBoundingClientRect();
+      W = canvas.width = Math.max(1, r.width * dpr);
+      H = canvas.height = Math.max(1, r.height * dpr);
+      canvas.style.width = r.width + 'px';
+      canvas.style.height = r.height + 'px';
+      cx = W/2; cy = H/2;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    function project(lat, lng){
+      return [ (lng+180)/360 * W, (90-lat)/180 * H ];
+    }
+
+    var ENTER_MS = 950;
+    var playing = false; // a second navTo during the animation must not start a second loop
+
+    /* Plays the "connecting to world servers" animation as an overlay,
+       then fades it out and calls onDone. Reusable for both the initial
+       standalone load and every subsequent in-app visit — it never
+       touches wrapEl itself, so the caller decides what "revealed"
+       means in its context (see the two call sites below). */
+    function playEntranceOverlay(onDone){
+      if (playing) return;
+      playing = true;
+      overlay.style.display = 'flex';
+      overlay.classList.remove('hide');
+      resize();
+
+      var skipped = false;
+      function onClick(){ skipped = true; }
+      overlay.addEventListener('click', onClick);
+
+      var startTs = null;
+      function enterFrame(ts){
+        if (!startTs) startTs = ts;
+        var elapsed = ts - startTs;
+        ctx.clearRect(0,0,W,H);
+
+        var pulse = 1 + 0.18*Math.sin(elapsed/110);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5*dpr*pulse, 0, Math.PI*2);
+        ctx.fillStyle = '#4fd8c4';
+        ctx.shadowColor = '#4fd8c4'; ctx.shadowBlur = 16*dpr;
+        ctx.fill(); ctx.shadowBlur = 0;
+
+        var connected = 0;
+        var spreadWindow = ENTER_MS * 0.55;
+        NODES.forEach(function(n, i){
+          var target = project(n[0], n[1]);
+          var lineStart = (i / NODES.length) * spreadWindow;
+          var t = (elapsed - lineStart) / 240;
+          if (t <= 0) return;
+          var tt = Math.min(t, 1);
+          var ease = 1 - Math.pow(1-tt, 3);
+          var px = cx + (target[0]-cx)*ease;
+          var py = cy + (target[1]-cy)*ease;
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(px, py);
+          ctx.strokeStyle = 'rgba(79,216,196,' + (0.45*(1-tt*0.3)) + ')';
+          ctx.lineWidth = 1 * dpr;
+          ctx.stroke();
+
+          if (tt >= 1){
+            connected++;
+            var flash = Math.max(0, 1 - (t-1)*2.2);
+            ctx.beginPath();
+            ctx.arc(target[0], target[1], (1.8 + flash*3)*dpr, 0, Math.PI*2);
+            ctx.fillStyle = flash > 0.08 ? '#a48cff' : '#7fd0e8';
+            ctx.shadowColor = '#7fd0e8'; ctx.shadowBlur = 6*dpr;
+            ctx.fill(); ctx.shadowBlur = 0;
+          }
+        });
+        if (countEl) {
+          var label = (typeof DICT !== 'undefined' && typeof currentLang !== 'undefined' && DICT[currentLang]) ? DICT[currentLang].splash_servers : 'servers';
+          countEl.textContent = connected + ' / ' + NODES.length + ' ' + label;
+        }
+
+        if (elapsed < ENTER_MS + 200 && !skipped){
+          requestAnimationFrame(enterFrame);
+        } else {
+          overlay.removeEventListener('click', onClick);
+          overlay.classList.add('hide');
+          setTimeout(function(){
+            if (overlay) overlay.style.display = 'none';
+            playing = false;
+            if (onDone) onDone();
+          }, 420);
+        }
+      }
+      requestAnimationFrame(enterFrame);
+    }
+
+    if (!insideApp){
+      // Standalone: content stays hidden behind pre-reveal until the
+      // animation finishes, exactly as before. Hard timeout guarantees
+      // it can never get stuck if something goes wrong.
+      var hardTimeout = setTimeout(function(){
+        wrapEl.classList.remove('pre-reveal');
+        overlay.classList.add('hide');
+        overlay.style.display = 'none';
+      }, 3000);
+      playEntranceOverlay(function(){
+        clearTimeout(hardTimeout);
+        wrapEl.classList.remove('pre-reveal');
+      });
+    } else {
+      /* In-app: this script runs once, invisibly, during MULTICALC-APP's
+         boot (long before the user ever sees this screen), so content
+         must never be left hidden behind pre-reveal waiting for a splash
+         that already finished off-screen. Reveal immediately... */
+      wrapEl.classList.remove('pre-reveal');
+      overlay.style.display = 'none';
+
+      /* ...and instead play the same connect animation as a genuine
+         entrance effect every time the user actually navigates here,
+         by wrapping navTo(). This is the moment John's original "plays
+         when you enter the module" request maps to inside a persistent
+         SPA-style app — a one-time boot-time splash would run invisibly
+         and never be seen, which was the bug being fixed here. */
+      if (typeof window.navTo === 'function' && !window.navTo._wcWrapped){
+        var _origNavTo = window.navTo;
+        window.navTo = function(target){
+          _origNavTo.apply(this, arguments);
+          if (target === 'scr-worldclock'){
+            playEntranceOverlay();
+          }
+        };
+        window.navTo._wcWrapped = true;
+      }
+    }
+
+    // ---- Exit: mirror animation, then navigate (standalone only —
+    // in-app back navigation goes through the global delegation and
+    // never touches this). ----
+    window.MultiCalc._splashExit = function(href){
+      overlay.style.display = 'flex';
+      overlay.classList.remove('hide');
+      wrapEl.classList.add('pre-reveal');
+      resize();
+
+      var EXIT_MS = 480;
+      var exitStart = null;
+      var navigated = false;
+      function go(){
+        if (navigated) return;
+        navigated = true;
+        window.location.href = href;
+      }
+      function exitFrame(ts){
+        if (!exitStart) exitStart = ts;
+        var progress = Math.min((ts - exitStart) / EXIT_MS, 1);
+        ctx.clearRect(0,0,W,H);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5*dpr*(1 - progress*0.3), 0, Math.PI*2);
+        ctx.fillStyle = '#4fd8c4';
+        ctx.shadowColor = '#4fd8c4'; ctx.shadowBlur = 14*dpr;
+        ctx.fill(); ctx.shadowBlur = 0;
+
+        NODES.forEach(function(n){
+          var target = project(n[0], n[1]);
+          var ease = 1 - progress;
+          var px = cx + (target[0]-cx)*ease;
+          var py = cy + (target[1]-cy)*ease;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(cx, cy);
+          ctx.strokeStyle = 'rgba(164,140,255,' + (0.5*(1-progress)) + ')';
+          ctx.lineWidth = 1 * dpr;
+          ctx.stroke();
+        });
+
+        if (progress < 1){
+          requestAnimationFrame(exitFrame);
+        } else {
+          go();
+        }
+      }
+      requestAnimationFrame(exitFrame);
+      setTimeout(go, EXIT_MS + 600); // safety net
+    };
+
+    /* backlinkEl wiring — only fires in standalone mode in practice
+       (in-app, .back-btn has no click listener attached here at all,
+       so the app's own global delegation handles it untouched). */
+    if (!insideApp && backlinkEl){
+      backlinkEl.addEventListener('click', function(e){
+        e.preventDefault();
+        if (!reduceMotion && window.MultiCalc._splashExit){
+          window.MultiCalc._splashExit(HOME_URL);
+        } else {
+          window.location.href = HOME_URL;
+        }
+      });
+    }
+  })();
+
+  /* =========================================================
+     Translations (module-local; never overwrites a global T)
+     ========================================================= */
+  var DICT = {
+    el: {
+      title: 'Παγκόσμιος Χρονομετρητής',
+      chrono_eyebrow: 'ΤΟΠΙΚΟΣ ΧΡΟΝΟΣ · ΖΩΝΤΑΝΟ',
+      chrono_title: 'Master Chronometer',
+      cap_hms: 'ώρες : λεπτά : δευτ.',
+      cap_ms: 'ms', cap_us: 'μs', cap_ns: 'ns',
+      zone_guess_label: 'Πιθανή τοποθεσία:',
+      legend_measured: 'μετρημένο (ρολόι συστήματος)',
+      legend_resolution: 'περιορισμένης ανάλυσης browser',
+      legend_synthetic: 'υπολογισμένο, όχι πραγματικό',
+      earth_eyebrow: 'ΓΕΩΧΡΟΝΟΛΟΓΙΑ',
+      earth_title: 'Ηλικία της Γης',
+      earth_years_unit: 'χρόνια',
+      earth_bar_now: 'σήμερα, ~4,54 δισ. έτη',
+      earth_bar_universe: '13,8 δισ.',
+      earth_disclaimer: 'Το <b>4,54 δισ. έτη</b> είναι πραγματική επιστημονική εκτίμηση (ραδιοχρονολόγηση ζιρκονίων &amp; μετεωριτών, αβεβαιότητα ±50 εκατ. έτη) — αυτό το νούμερο είναι σωστό. Μόνο ο μικρός μετρητής ημερών/ωρών/δευτερολέπτων από κάτω είναι <b>διακοσμητικός</b>: δείχνει ψευδο-ακρίβεια δευτερολέπτου που δεν στηρίζεται πουθενά, αφού η πραγματική αβεβαιότητα είναι εκατομμύρια χρόνια.',
+      tz_eyebrow: 'IANA TIME ZONE DATABASE',
+      tz_title: 'Ζώνες Ώρας — Όλος ο Κόσμος',
+      tz_search_ph: 'Αναζήτηση πόλης, χώρας ή ζώνης...',
+      tz_empty: 'Καμία ζώνη δεν ταιριάζει με την αναζήτηση.',
+      footer_1: 'MultiCalc · MODULE-13 · World Chronometer — αυτόνομο module, ανοίγει ανεξάρτητα ή μέσα στην εφαρμογή.',
+      footer_2: 'Τα μs προέρχονται από το performance.now(), μια ξεχωριστή μονοτονική πηγή (όχι από το Date), ευθυγραμμισμένη με το ρολόι συστήματος κατά τον συγχρονισμό· η ανάλυσή της περιορίζεται από τον browser. Τα ns είναι υπολογισμένα, όχι μετρημένα — δείτε το legend.',
+      splash_syncing: 'ΑΡΧΙΚΟΠΟΙΗΣΗ ΠΑΓΚΟΣΜΙΟΥ ΧΡΟΝΟΜΕΤΡΗΤΗ',
+      splash_servers: 'πόλεις αναφοράς',
+      res_line: 'Ανάλυση browser: performance.now: {p} · Date: {d}',
+      res_coarse: 'το ρολόι συστήματος έχει χαμηλή ανάλυση, τα μs είναι προσεγγιστικά ευθυγραμμισμένα',
+      dst_title: 'Θερινή ώρα (DST) σε ισχύ',
+      continents: { Africa:'Αφρική', America:'Αμερική', Antarctica:'Ανταρκτική', Arctic:'Αρκτική', Asia:'Ασία', Atlantic:'Ατλαντικός', Australia:'Αυστραλία', Europe:'Ευρώπη', Indian:'Ινδικός Ωκεανός', Pacific:'Ειρηνικός', Etc:'Άλλες (UTC offsets)' },
+      zones_label: 'ζώνες',
+      dst: 'DST'
+    },
+    en: {
+      title: 'World Chronometer',
+      chrono_eyebrow: 'LOCAL TIME · LIVE',
+      chrono_title: 'Master Chronometer',
+      cap_hms: 'hours : min : sec',
+      cap_ms: 'ms', cap_us: 'µs', cap_ns: 'ns',
+      zone_guess_label: 'Likely location:',
+      legend_measured: 'measured (system clock)',
+      legend_resolution: 'browser-resolution limited',
+      legend_synthetic: 'computed, not real',
+      earth_eyebrow: 'GEOCHRONOLOGY',
+      earth_title: 'Age of Earth',
+      earth_years_unit: 'years',
+      earth_bar_now: 'today, ~4.54 Bn years',
+      earth_bar_universe: '13.8 Bn',
+      earth_disclaimer: 'The <b>4.54 billion years</b> is a real scientific estimate (radiometric dating of zircons &amp; meteorites, ±50 million years of uncertainty) — that number is accurate. Only the small day/hour/second counter below it is <b>decorative</b>: it shows second-level precision that doesn\'t actually exist, since the real uncertainty spans millions of years.',
+      tz_eyebrow: 'IANA TIME ZONE DATABASE',
+      tz_title: 'Time Zones — Whole World',
+      tz_search_ph: 'Search city, country or zone...',
+      tz_empty: 'No zone matches your search.',
+      footer_1: 'MultiCalc · MODULE-13 · World Chronometer — standalone module, opens independently or inside the app.',
+      footer_2: 'Microseconds come from performance.now(), a separate monotonic source (not from Date), aligned to the system clock at sync time; its resolution is limited by the browser. Nanoseconds are computed, not measured — see legend.',
+      splash_syncing: 'INITIALIZING WORLD CHRONOMETER',
+      splash_servers: 'reference cities',
+      res_line: 'Browser timer resolution: performance.now: {p} · Date: {d}',
+      res_coarse: 'system clock is coarse, µs digits are only approximately aligned',
+      dst_title: 'Daylight saving time (DST) in effect',
+      continents: { Africa:'Africa', America:'Americas', Antarctica:'Antarctica', Arctic:'Arctic', Asia:'Asia', Atlantic:'Atlantic', Australia:'Australia', Europe:'Europe', Indian:'Indian Ocean', Pacific:'Pacific', Etc:'Other (UTC offsets)' },
+      zones_label: 'zones',
+      dst: 'DST'
+    },
+    es: {
+      title: 'Cronómetro Mundial',
+      chrono_eyebrow: 'HORA LOCAL · EN VIVO',
+      chrono_title: 'Master Chronometer',
+      cap_hms: 'horas : min : seg',
+      cap_ms: 'ms', cap_us: 'µs', cap_ns: 'ns',
+      zone_guess_label: 'Ubicación probable:',
+      legend_measured: 'medido (reloj del sistema)',
+      legend_resolution: 'resolución limitada del navegador',
+      legend_synthetic: 'calculado, no real',
+      earth_eyebrow: 'GEOCRONOLOGÍA',
+      earth_title: 'Edad de la Tierra',
+      earth_years_unit: 'años',
+      earth_bar_now: 'hoy, ~4.540 M de años',
+      earth_bar_universe: '13.800 M',
+      earth_disclaimer: 'Los <b>4.540 millones de años</b> son una estimación científica real (datación radiométrica de circones y meteoritos, incertidumbre de ±50 millones de años) — esa cifra es correcta. Solo el pequeño contador de días/horas/segundos de abajo es <b>decorativo</b>: muestra una precisión al segundo que no existe realmente, ya que la incertidumbre real abarca millones de años.',
+      tz_eyebrow: 'BASE DE DATOS IANA TIME ZONE',
+      tz_title: 'Zonas Horarias — Todo el Mundo',
+      tz_search_ph: 'Buscar ciudad, país o zona...',
+      tz_empty: 'Ninguna zona coincide con tu búsqueda.',
+      footer_1: 'MultiCalc · MODULE-13 · World Chronometer — módulo independiente, se abre solo o dentro de la aplicación.',
+      footer_2: 'Los microsegundos provienen de performance.now(), una fuente monótona independiente (no de Date), alineada con el reloj del sistema al sincronizar; su resolución la limita el navegador. Los nanosegundos son calculados, no medidos — ver leyenda.',
+      splash_syncing: 'INICIALIZANDO CRONÓMETRO MUNDIAL',
+      splash_servers: 'ciudades de referencia',
+      res_line: 'Resolución del navegador: performance.now: {p} · Date: {d}',
+      res_coarse: 'el reloj del sistema es grueso, los dígitos µs están alineados solo aproximadamente',
+      dst_title: 'Horario de verano (DST) en vigor',
+      continents: { Africa:'África', America:'América', Antarctica:'Antártida', Arctic:'Ártico', Asia:'Asia', Atlantic:'Atlántico', Australia:'Australia', Europe:'Europa', Indian:'Océano Índico', Pacific:'Pacífico', Etc:'Otras (offsets UTC)' },
+      zones_label: 'zonas',
+      dst: 'DST'
+    }
+  };
+
+  var currentLang = 'el';
+  var tickListeners = [], langListeners = []; // feature files subscribe through WCCore (see Init)
+  if (insideApp && window.MultiCalc.state && ['el','en','es'].indexOf(window.MultiCalc.state.currentLang) !== -1){
+    currentLang = window.MultiCalc.state.currentLang;
+  }
+
+  function T(key){
+    var d = DICT[currentLang] || DICT.el;
+    return (key in d) ? d[key] : key;
+  }
+
+  function applyTranslations(){
+    document.documentElement.lang = currentLang;
+    var nodes = document.querySelectorAll('[data-i18n]');
+    for (var i=0; i<nodes.length; i++){
+      var el = nodes[i];
+      var key = el.getAttribute('data-i18n');
+      if (key === 'title'){
+        // preserve the MODULE 13 tag element inside h1
+        var tag = el.querySelector('.module-tag');
+        el.textContent = T('title') + ' ';
+        if (tag) el.appendChild(tag);
+        continue;
+      }
+      var val = T(key);
+      if (val.indexOf('<b>') !== -1 || val.indexOf('&amp;') !== -1){
+        el.innerHTML = val;
+      } else {
+        el.textContent = val;
+      }
+    }
+    var ph = document.querySelectorAll('[data-i18n-ph]');
+    for (var j=0; j<ph.length; j++){
+      ph[j].setAttribute('placeholder', T(ph[j].getAttribute('data-i18n-ph')));
+      ph[j].setAttribute('aria-label', T(ph[j].getAttribute('data-i18n-ph')));
+    }
+    // In-app this module is only one screen of a larger page: it must not rename the whole app's tab.
+    if (!insideApp) document.title = 'MultiCalc — ' + T('title');
+    rebuildTimezonePanel(); // continent labels + zone counts are localized
+    if (typeof updateLocationGuess === 'function') updateLocationGuess();
+    if (typeof renderRes === 'function') renderRes();
+    if (typeof tickEarthAge === 'function') tickEarthAge();
+    for (var li = 0; li < langListeners.length; li++){
+      try { langListeners[li](currentLang); } catch(e){ console.error('[World Clock] language listener failed', e); }
+    }
+  }
+
+  /* =========================================================
+     MASTER CHRONOMETER
+     Tier 1 (measured): h/m/s/ms — from Date, real system clock.
+     Tier 2 (resolution-limited): microseconds — derived from
+       performance.now() fractional milliseconds. Real API, but
+       browsers deliberately coarsen its resolution (commonly to
+       ~100µs or 1ms, per Spectre/Meltdown timing-attack mitigations),
+       so this digit may step rather than vary smoothly.
+     Tier 3 (synthetic): nanoseconds — there is no real nanosecond
+       time source available in a browser. This tier is a smooth,
+       deterministic interpolation for visual continuity only, and
+       is styled/flagged accordingly. It never claims to be measured.
+     ========================================================= */
+  var segH=document.getElementById('segH'), segM=document.getElementById('segM'),
+      segS=document.getElementById('segS'), segMs=document.getElementById('segMs'),
+      segUs=document.getElementById('segUs'), segNs=document.getElementById('segNs'),
+      utcLine=document.getElementById('utcLine'), zoneGuessEl=document.getElementById('zoneGuess'),
+      zoneRawEl=document.getElementById('zoneRaw'),
+      resLineEl=document.getElementById('resLine'),
+      wcRoot=document.getElementById('scr-worldclock');
+
+  function pad(n, len){
+    n = String(Math.floor(n));
+    while (n.length < len) n = '0' + n;
+    return n;
+  }
+
+  /* =========================================================
+     "Secret feature": guess the user's country/city from their
+     IANA time zone. Nothing is transmitted anywhere — this reads
+     Intl.DateTimeFormat().resolvedOptions().timeZone, a value the
+     browser already exposes locally, and looks it up in a static
+     zone -> ISO-3166 country-code table (standard IANA tzdata
+     assignments). Country names are localized via Intl.DisplayNames
+     rather than a hand-typed dictionary, since that API already
+     covers every language this module supports. Two zones tied to
+     disputed territory (Europe/Simferopol, Asia/Famagusta) are
+     deliberately left unmapped so the module never asserts a
+     sovereignty claim — those just fall back to city-only display.
+     ========================================================= */
+  var ZONE_COUNTRY = {
+    'Africa/Abidjan':'CI','Africa/Accra':'GH','Africa/Addis_Ababa':'ET','Africa/Algiers':'DZ',
+    'Africa/Asmera':'ER','Africa/Bamako':'ML','Africa/Bangui':'CF','Africa/Banjul':'GM',
+    'Africa/Bissau':'GW','Africa/Blantyre':'MW','Africa/Brazzaville':'CG','Africa/Bujumbura':'BI',
+    'Africa/Cairo':'EG','Africa/Casablanca':'MA','Africa/Ceuta':'ES','Africa/Conakry':'GN',
+    'Africa/Dakar':'SN','Africa/Dar_es_Salaam':'TZ','Africa/Djibouti':'DJ','Africa/Douala':'CM',
+    'Africa/El_Aaiun':'EH','Africa/Freetown':'SL','Africa/Gaborone':'BW','Africa/Harare':'ZW',
+    'Africa/Johannesburg':'ZA','Africa/Juba':'SS','Africa/Kampala':'UG','Africa/Khartoum':'SD',
+    'Africa/Kigali':'RW','Africa/Kinshasa':'CD','Africa/Lagos':'NG','Africa/Libreville':'GA',
+    'Africa/Lome':'TG','Africa/Luanda':'AO','Africa/Lubumbashi':'CD','Africa/Lusaka':'ZM',
+    'Africa/Malabo':'GQ','Africa/Maputo':'MZ','Africa/Maseru':'LS','Africa/Mbabane':'SZ',
+    'Africa/Mogadishu':'SO','Africa/Monrovia':'LR','Africa/Nairobi':'KE','Africa/Ndjamena':'TD',
+    'Africa/Niamey':'NE','Africa/Nouakchott':'MR','Africa/Ouagadougou':'BF','Africa/Porto-Novo':'BJ',
+    'Africa/Sao_Tome':'ST','Africa/Tripoli':'LY','Africa/Tunis':'TN','Africa/Windhoek':'NA',
+
+    'America/Adak':'US','America/Anchorage':'US','America/Anguilla':'AI','America/Antigua':'AG',
+    'America/Araguaina':'BR','America/Argentina/La_Rioja':'AR','America/Argentina/Rio_Gallegos':'AR',
+    'America/Argentina/Salta':'AR','America/Argentina/San_Juan':'AR','America/Argentina/San_Luis':'AR',
+    'America/Argentina/Tucuman':'AR','America/Argentina/Ushuaia':'AR','America/Aruba':'AW',
+    'America/Asuncion':'PY','America/Bahia':'BR','America/Bahia_Banderas':'MX','America/Barbados':'BB',
+    'America/Belem':'BR','America/Belize':'BZ','America/Blanc-Sablon':'CA','America/Boa_Vista':'BR',
+    'America/Bogota':'CO','America/Boise':'US','America/Buenos_Aires':'AR','America/Cambridge_Bay':'CA',
+    'America/Campo_Grande':'BR','America/Cancun':'MX','America/Caracas':'VE','America/Catamarca':'AR',
+    'America/Cayenne':'GF','America/Cayman':'KY','America/Chicago':'US','America/Chihuahua':'MX',
+    'America/Ciudad_Juarez':'MX','America/Coral_Harbour':'CA','America/Cordoba':'AR','America/Costa_Rica':'CR',
+    'America/Coyhaique':'CL','America/Creston':'CA','America/Cuiaba':'BR','America/Curacao':'CW',
+    'America/Danmarkshavn':'GL','America/Dawson':'CA','America/Dawson_Creek':'CA','America/Denver':'US',
+    'America/Detroit':'US','America/Dominica':'DM','America/Edmonton':'CA','America/Eirunepe':'BR',
+    'America/El_Salvador':'SV','America/Fort_Nelson':'CA','America/Fortaleza':'BR','America/Glace_Bay':'CA',
+    'America/Godthab':'GL','America/Goose_Bay':'CA','America/Grand_Turk':'TC','America/Grenada':'GD',
+    'America/Guadeloupe':'GP','America/Guatemala':'GT','America/Guayaquil':'EC','America/Guyana':'GY',
+    'America/Halifax':'CA','America/Havana':'CU','America/Hermosillo':'MX','America/Indiana/Knox':'US',
+    'America/Indiana/Marengo':'US','America/Indiana/Petersburg':'US','America/Indiana/Tell_City':'US',
+    'America/Indiana/Vevay':'US','America/Indiana/Vincennes':'US','America/Indiana/Winamac':'US',
+    'America/Indianapolis':'US','America/Inuvik':'CA','America/Iqaluit':'CA','America/Jamaica':'JM',
+    'America/Jujuy':'AR','America/Juneau':'US','America/Kentucky/Monticello':'US','America/Kralendijk':'BQ',
+    'America/La_Paz':'BO','America/Lima':'PE','America/Los_Angeles':'US','America/Louisville':'US',
+    'America/Lower_Princes':'SX','America/Maceio':'BR','America/Managua':'NI','America/Manaus':'BR',
+    'America/Marigot':'MF','America/Martinique':'MQ','America/Matamoros':'MX','America/Mazatlan':'MX',
+    'America/Mendoza':'AR','America/Menominee':'US','America/Merida':'MX','America/Metlakatla':'US',
+    'America/Mexico_City':'MX','America/Miquelon':'PM','America/Moncton':'CA','America/Monterrey':'MX',
+    'America/Montevideo':'UY','America/Montserrat':'MS','America/Nassau':'BS','America/New_York':'US',
+    'America/Nome':'US','America/Noronha':'BR','America/North_Dakota/Beulah':'US','America/North_Dakota/Center':'US',
+    'America/North_Dakota/New_Salem':'US','America/Ojinaga':'MX','America/Panama':'PA','America/Paramaribo':'SR',
+    'America/Phoenix':'US','America/Port-au-Prince':'HT','America/Port_of_Spain':'TT','America/Porto_Velho':'BR',
+    'America/Puerto_Rico':'PR','America/Punta_Arenas':'CL','America/Rankin_Inlet':'CA','America/Recife':'BR',
+    'America/Regina':'CA','America/Resolute':'CA','America/Rio_Branco':'BR','America/Santarem':'BR',
+    'America/Santiago':'CL','America/Santo_Domingo':'DO','America/Sao_Paulo':'BR','America/Scoresbysund':'GL',
+    'America/Sitka':'US','America/St_Barthelemy':'BL','America/St_Johns':'CA','America/St_Kitts':'KN',
+    'America/St_Lucia':'LC','America/St_Thomas':'VI','America/St_Vincent':'VC','America/Swift_Current':'CA',
+    'America/Tegucigalpa':'HN','America/Thule':'GL','America/Tijuana':'MX','America/Toronto':'CA',
+    'America/Tortola':'VG','America/Vancouver':'CA','America/Whitehorse':'CA','America/Winnipeg':'CA',
+    'America/Yakutat':'US',
+
+    'Antarctica/Casey':'AQ','Antarctica/Davis':'AQ','Antarctica/DumontDUrville':'AQ','Antarctica/Macquarie':'AU',
+    'Antarctica/Mawson':'AQ','Antarctica/McMurdo':'AQ','Antarctica/Palmer':'AQ','Antarctica/Rothera':'AQ',
+    'Antarctica/Syowa':'AQ','Antarctica/Troll':'AQ','Antarctica/Vostok':'AQ',
+
+    'Arctic/Longyearbyen':'SJ',
+
+    'Asia/Aden':'YE','Asia/Almaty':'KZ','Asia/Amman':'JO','Asia/Anadyr':'RU','Asia/Aqtau':'KZ',
+    'Asia/Aqtobe':'KZ','Asia/Ashgabat':'TM','Asia/Atyrau':'KZ','Asia/Baghdad':'IQ','Asia/Bahrain':'BH',
+    'Asia/Baku':'AZ','Asia/Bangkok':'TH','Asia/Barnaul':'RU','Asia/Beirut':'LB','Asia/Bishkek':'KG',
+    'Asia/Brunei':'BN','Asia/Calcutta':'IN','Asia/Chita':'RU','Asia/Colombo':'LK','Asia/Damascus':'SY',
+    'Asia/Dhaka':'BD','Asia/Dili':'TL','Asia/Dubai':'AE','Asia/Dushanbe':'TJ','Asia/Gaza':'PS',
+    'Asia/Hebron':'PS','Asia/Hong_Kong':'HK','Asia/Hovd':'MN','Asia/Irkutsk':'RU','Asia/Jakarta':'ID',
+    'Asia/Jayapura':'ID','Asia/Jerusalem':'IL','Asia/Kabul':'AF','Asia/Kamchatka':'RU','Asia/Karachi':'PK',
+    'Asia/Katmandu':'NP','Asia/Khandyga':'RU','Asia/Krasnoyarsk':'RU','Asia/Kuala_Lumpur':'MY','Asia/Kuching':'MY',
+    'Asia/Kuwait':'KW','Asia/Macau':'MO','Asia/Magadan':'RU','Asia/Makassar':'ID','Asia/Manila':'PH',
+    'Asia/Muscat':'OM','Asia/Nicosia':'CY','Asia/Novokuznetsk':'RU','Asia/Novosibirsk':'RU','Asia/Omsk':'RU',
+    'Asia/Oral':'KZ','Asia/Phnom_Penh':'KH','Asia/Pontianak':'ID','Asia/Pyongyang':'KP','Asia/Qatar':'QA',
+    'Asia/Qostanay':'KZ','Asia/Qyzylorda':'KZ','Asia/Rangoon':'MM','Asia/Riyadh':'SA','Asia/Saigon':'VN',
+    'Asia/Sakhalin':'RU','Asia/Samarkand':'UZ','Asia/Seoul':'KR','Asia/Shanghai':'CN','Asia/Singapore':'SG',
+    'Asia/Srednekolymsk':'RU','Asia/Taipei':'TW','Asia/Tashkent':'UZ','Asia/Tbilisi':'GE','Asia/Tehran':'IR',
+    'Asia/Thimphu':'BT','Asia/Tokyo':'JP','Asia/Tomsk':'RU','Asia/Ulaanbaatar':'MN','Asia/Urumqi':'CN',
+    'Asia/Ust-Nera':'RU','Asia/Vientiane':'LA','Asia/Vladivostok':'RU','Asia/Yakutsk':'RU','Asia/Yekaterinburg':'RU',
+    'Asia/Yerevan':'AM',
+
+    'Atlantic/Azores':'PT','Atlantic/Bermuda':'BM','Atlantic/Canary':'ES','Atlantic/Cape_Verde':'CV',
+    'Atlantic/Faeroe':'FO','Atlantic/Madeira':'PT','Atlantic/Reykjavik':'IS','Atlantic/South_Georgia':'GS',
+    'Atlantic/St_Helena':'SH','Atlantic/Stanley':'FK',
+
+    'Australia/Adelaide':'AU','Australia/Brisbane':'AU','Australia/Broken_Hill':'AU','Australia/Darwin':'AU',
+    'Australia/Eucla':'AU','Australia/Hobart':'AU','Australia/Lindeman':'AU','Australia/Lord_Howe':'AU',
+    'Australia/Melbourne':'AU','Australia/Perth':'AU','Australia/Sydney':'AU',
+
+    'Europe/Amsterdam':'NL','Europe/Andorra':'AD','Europe/Astrakhan':'RU','Europe/Athens':'GR',
+    'Europe/Belgrade':'RS','Europe/Berlin':'DE','Europe/Bratislava':'SK','Europe/Brussels':'BE',
+    'Europe/Bucharest':'RO','Europe/Budapest':'HU','Europe/Busingen':'DE','Europe/Chisinau':'MD',
+    'Europe/Copenhagen':'DK','Europe/Dublin':'IE','Europe/Gibraltar':'GI','Europe/Guernsey':'GG',
+    'Europe/Helsinki':'FI','Europe/Isle_of_Man':'IM','Europe/Istanbul':'TR','Europe/Jersey':'JE',
+    'Europe/Kaliningrad':'RU','Europe/Kiev':'UA','Europe/Kirov':'RU','Europe/Lisbon':'PT',
+    'Europe/Ljubljana':'SI','Europe/London':'GB','Europe/Luxembourg':'LU','Europe/Madrid':'ES',
+    'Europe/Malta':'MT','Europe/Mariehamn':'AX','Europe/Minsk':'BY','Europe/Monaco':'MC',
+    'Europe/Moscow':'RU','Europe/Oslo':'NO','Europe/Paris':'FR','Europe/Podgorica':'ME',
+    'Europe/Prague':'CZ','Europe/Riga':'LV','Europe/Rome':'IT','Europe/Samara':'RU',
+    'Europe/San_Marino':'SM','Europe/Sarajevo':'BA','Europe/Saratov':'RU','Europe/Skopje':'MK',
+    'Europe/Sofia':'BG','Europe/Stockholm':'SE','Europe/Tallinn':'EE','Europe/Tirane':'AL',
+    'Europe/Ulyanovsk':'RU','Europe/Vaduz':'LI','Europe/Vatican':'VA','Europe/Vienna':'AT',
+    'Europe/Vilnius':'LT','Europe/Volgograd':'RU','Europe/Warsaw':'PL','Europe/Zagreb':'HR',
+    'Europe/Zurich':'CH',
+
+    'Indian/Antananarivo':'MG','Indian/Chagos':'IO','Indian/Christmas':'CX','Indian/Cocos':'CC',
+    'Indian/Comoro':'KM','Indian/Kerguelen':'TF','Indian/Mahe':'SC','Indian/Maldives':'MV',
+    'Indian/Mauritius':'MU','Indian/Mayotte':'YT','Indian/Reunion':'RE',
+
+    'Pacific/Apia':'WS','Pacific/Auckland':'NZ','Pacific/Bougainville':'PG','Pacific/Chatham':'NZ',
+    'Pacific/Easter':'CL','Pacific/Efate':'VU','Pacific/Enderbury':'KI','Pacific/Fakaofo':'TK',
+    'Pacific/Fiji':'FJ','Pacific/Funafuti':'TV','Pacific/Galapagos':'EC','Pacific/Gambier':'PF',
+    'Pacific/Guadalcanal':'SB','Pacific/Guam':'GU','Pacific/Honolulu':'US','Pacific/Kiritimati':'KI',
+    'Pacific/Kosrae':'FM','Pacific/Kwajalein':'MH','Pacific/Majuro':'MH','Pacific/Marquesas':'PF',
+    'Pacific/Midway':'UM','Pacific/Nauru':'NR','Pacific/Niue':'NU','Pacific/Norfolk':'NF',
+    'Pacific/Noumea':'NC','Pacific/Pago_Pago':'AS','Pacific/Palau':'PW','Pacific/Pitcairn':'PN',
+    'Pacific/Ponape':'FM','Pacific/Port_Moresby':'PG','Pacific/Rarotonga':'CK','Pacific/Saipan':'MP',
+    'Pacific/Tahiti':'PF','Pacific/Tarawa':'KI','Pacific/Tongatapu':'TO','Pacific/Truk':'FM',
+    'Pacific/Wake':'UM','Pacific/Wallis':'WF'
+  };
+
+  /* Newer IANA spellings that some engines (Safari, Firefox, recent Chrome) report instead of
+     the legacy ids this module's tables are keyed on. Without this a zone silently loses its
+     country, city name and direction on those browsers. */
+  var ZONE_ALIAS = {
+    'Asia/Kolkata':'Asia/Calcutta','Asia/Kathmandu':'Asia/Katmandu','Asia/Ho_Chi_Minh':'Asia/Saigon',
+    'Asia/Yangon':'Asia/Rangoon','Europe/Kyiv':'Europe/Kiev','America/Nuuk':'America/Godthab',
+    'Atlantic/Faroe':'Atlantic/Faeroe','Africa/Asmara':'Africa/Asmera','Pacific/Kanton':'Pacific/Enderbury',
+    'Pacific/Pohnpei':'Pacific/Ponape','Pacific/Chuuk':'Pacific/Truk','America/Atikokan':'America/Coral_Harbour',
+    'America/Argentina/Buenos_Aires':'America/Buenos_Aires','America/Argentina/Cordoba':'America/Cordoba',
+    'America/Argentina/Catamarca':'America/Catamarca','America/Argentina/Jujuy':'America/Jujuy',
+    'America/Argentina/Mendoza':'America/Mendoza','America/Indiana/Indianapolis':'America/Indianapolis',
+    'America/Kentucky/Louisville':'America/Louisville','Asia/Istanbul':'Europe/Istanbul'
+  };
+  function canon(zone){ return ZONE_ALIAS[zone] || zone; }
+  function countryOf(zone){ return ZONE_COUNTRY[zone] || ZONE_COUNTRY[canon(zone)] || null; }
+
+  /* =========================================================
+     City-name localization. IANA zone ids only ever carry a
+     Latin-script English name (e.g. "Athens", "Moscow") — never
+     the destination country's own language, despite how it might
+     look. For a Greek or Spanish reader that's not always
+     recognizable, so this table gives the real, established
+     Greek/Spanish name for major cities and national capitals
+     (~180 entries — one per country plus the largest cities of
+     multi-zone countries). It intentionally does NOT attempt to
+     invent Greek/Spanish spellings for the long tail of smaller
+     zones (small US counties, minor towns, Pacific atolls, etc.):
+     most of those have no established exonym in either language,
+     and guessing phonetic spellings for hundreds of obscure places
+     risks being wrong more often than it helps. Those simply keep
+     their original Latin-script name, exactly as before. English
+     is unaffected either way — it already matches the source data.
+     ========================================================= */
+  var CITY_NAMES = {
+    'Europe/Amsterdam':{el:'Άμστερνταμ',es:'Ámsterdam'},'Europe/Andorra':{el:'Ανδόρα',es:'Andorra'},
+    'Europe/Athens':{el:'Αθήνα',es:'Atenas'},'Europe/Belgrade':{el:'Βελιγράδι',es:'Belgrado'},
+    'Europe/Berlin':{el:'Βερολίνο',es:'Berlín'},'Europe/Bratislava':{el:'Μπρατισλάβα',es:'Bratislava'},
+    'Europe/Brussels':{el:'Βρυξέλλες',es:'Bruselas'},'Europe/Bucharest':{el:'Βουκουρέστι',es:'Bucarest'},
+    'Europe/Budapest':{el:'Βουδαπέστη',es:'Budapest'},'Europe/Chisinau':{el:'Κισινάου',es:'Chisináu'},
+    'Europe/Copenhagen':{el:'Κοπεγχάγη',es:'Copenhague'},'Europe/Dublin':{el:'Δουβλίνο',es:'Dublín'},
+    'Europe/Gibraltar':{el:'Γιβραλτάρ',es:'Gibraltar'},'Europe/Helsinki':{el:'Ελσίνκι',es:'Helsinki'},
+    'Europe/Istanbul':{el:'Κωνσταντινούπολη',es:'Estambul'},'Europe/Kaliningrad':{el:'Καλίνινγκραντ',es:'Kaliningrado'},
+    'Europe/Kiev':{el:'Κίεβο',es:'Kiev'},'Europe/Kirov':{el:'Κίροφ',es:'Kírov'},
+    'Europe/Lisbon':{el:'Λισαβόνα',es:'Lisboa'},'Europe/Ljubljana':{el:'Λιουμπλιάνα',es:'Liubliana'},
+    'Europe/London':{el:'Λονδίνο',es:'Londres'},'Europe/Luxembourg':{el:'Λουξεμβούργο',es:'Luxemburgo'},
+    'Europe/Madrid':{el:'Μαδρίτη',es:'Madrid'},'Europe/Malta':{el:'Μάλτα',es:'Malta'},
+    'Europe/Minsk':{el:'Μινσκ',es:'Minsk'},'Europe/Monaco':{el:'Μονακό',es:'Mónaco'},
+    'Europe/Moscow':{el:'Μόσχα',es:'Moscú'},'Europe/Oslo':{el:'Όσλο',es:'Oslo'},
+    'Europe/Paris':{el:'Παρίσι',es:'París'},'Europe/Podgorica':{el:'Ποντγκόριτσα',es:'Podgorica'},
+    'Europe/Prague':{el:'Πράγα',es:'Praga'},'Europe/Riga':{el:'Ρίγα',es:'Riga'},
+    'Europe/Rome':{el:'Ρώμη',es:'Roma'},'Europe/Samara':{el:'Σαμάρα',es:'Samara'},
+    'Europe/San_Marino':{el:'Άγιος Μαρίνος',es:'San Marino'},'Europe/Sarajevo':{el:'Σεράγεβο',es:'Sarajevo'},
+    'Europe/Skopje':{el:'Σκόπια',es:'Skopie'},'Europe/Sofia':{el:'Σόφια',es:'Sofía'},
+    'Europe/Stockholm':{el:'Στοκχόλμη',es:'Estocolmo'},'Europe/Tallinn':{el:'Ταλίν',es:'Tallin'},
+    'Europe/Tirane':{el:'Τίρανα',es:'Tirana'},'Europe/Vaduz':{el:'Βαντούζ',es:'Vaduz'},
+    'Europe/Vatican':{el:'Βατικανό',es:'Vaticano'},'Europe/Vienna':{el:'Βιέννη',es:'Viena'},
+    'Europe/Vilnius':{el:'Βίλνιους',es:'Vilna'},'Europe/Volgograd':{el:'Βόλγκογκραντ',es:'Volgogrado'},
+    'Europe/Warsaw':{el:'Βαρσοβία',es:'Varsovia'},'Europe/Zagreb':{el:'Ζάγκρεμπ',es:'Zagreb'},
+    'Europe/Zurich':{el:'Ζυρίχη',es:'Zúrich'},
+
+    'Atlantic/Reykjavik':{el:'Ρέικιαβικ',es:'Reikiavik'},'Atlantic/Faeroe':{el:'Φερόες',es:'Feroe'},
+    'Atlantic/Azores':{el:'Αζόρες',es:'Azores'},'Atlantic/Madeira':{el:'Μαδέρα',es:'Madeira'},
+    'Atlantic/Canary':{el:'Κανάρια Νησιά',es:'Canarias'},'Atlantic/Bermuda':{el:'Βερμούδες',es:'Bermudas'},
+    'Atlantic/Cape_Verde':{el:'Πράσινο Ακρωτήριο',es:'Cabo Verde'},'Atlantic/Stanley':{el:'Στάνλεϊ',es:'Stanley'},
+    'Atlantic/St_Helena':{el:'Αγία Ελένη',es:'Santa Elena'},
+
+    'Africa/Abidjan':{el:'Αμπιτζάν',es:'Abiyán'},'Africa/Accra':{el:'Άκρα',es:'Acra'},
+    'Africa/Addis_Ababa':{el:'Αντίς Αμπέμπα',es:'Adís Abeba'},'Africa/Algiers':{el:'Αλγέρι',es:'Argel'},
+    'Africa/Cairo':{el:'Κάιρο',es:'El Cairo'},'Africa/Casablanca':{el:'Καζαμπλάνκα',es:'Casablanca'},
+    'Africa/Dakar':{el:'Ντακάρ',es:'Dakar'},'Africa/Dar_es_Salaam':{el:'Νταρ ες Σαλάμ',es:'Dar es Salam'},
+    'Africa/Djibouti':{el:'Τζιμπουτί',es:'Yibuti'},'Africa/Harare':{el:'Χαράρε',es:'Harare'},
+    'Africa/Johannesburg':{el:'Γιοχάνεσμπουργκ',es:'Johannesburgo'},'Africa/Kampala':{el:'Καμπάλα',es:'Kampala'},
+    'Africa/Khartoum':{el:'Χαρτούμ',es:'Jartum'},'Africa/Kigali':{el:'Κιγκάλι',es:'Kigali'},
+    'Africa/Kinshasa':{el:'Κινσάσα',es:'Kinsasa'},'Africa/Lagos':{el:'Λάγος',es:'Lagos'},
+    'Africa/Libreville':{el:'Λιμπρεβίλ',es:'Libreville'},'Africa/Luanda':{el:'Λουάντα',es:'Luanda'},
+    'Africa/Lusaka':{el:'Λουσάκα',es:'Lusaka'},'Africa/Maputo':{el:'Μαπούτο',es:'Maputo'},
+    'Africa/Mogadishu':{el:'Μογκαντίσου',es:'Mogadiscio'},'Africa/Monrovia':{el:'Μονρόβια',es:'Monrovia'},
+    'Africa/Nairobi':{el:'Ναϊρόμπι',es:'Nairobi'},'Africa/Ndjamena':{el:'Νζαμένα',es:'Yamena'},
+    'Africa/Niamey':{el:'Νιαμέι',es:'Niamey'},'Africa/Nouakchott':{el:'Νουακσότ',es:'Nuakchot'},
+    'Africa/Tripoli':{el:'Τρίπολη',es:'Trípoli'},'Africa/Tunis':{el:'Τύνιδα',es:'Túnez'},
+    'Africa/Windhoek':{el:'Βίντχουκ',es:'Windhoek'},
+    'Africa/Porto-Novo':{el:'Πόρτο Νόβο',es:'Porto-Novo'},'Africa/Malabo':{el:'Μαλάμπο',es:'Malabo'},
+    'Africa/Bangui':{el:'Μπανγκί',es:'Bangui'},'Africa/Brazzaville':{el:'Μπραζαβίλ',es:'Brazzaville'},
+    'Africa/Bujumbura':{el:'Μπουζουμπούρα',es:'Buyumbura'},'Africa/Freetown':{el:'Φρίταουν',es:'Freetown'},
+    'Africa/Conakry':{el:'Κόνακρι',es:'Conakry'},'Africa/Bamako':{el:'Μπαμάκο',es:'Bamako'},
+    'Africa/Ouagadougou':{el:'Ουαγκαντούγκου',es:'Uagadugú'},'Africa/Bissau':{el:'Μπισάου',es:'Bisáu'},
+    'Africa/Banjul':{el:'Μπανζούλ',es:'Banjul'},'Africa/Blantyre':{el:'Μπλαντάιρ',es:'Blantyre'},
+    'Africa/Gaborone':{el:'Γκαμπορόνε',es:'Gaborone'},'Africa/Maseru':{el:'Μασέρου',es:'Maseru'},
+    'Africa/Mbabane':{el:'Μπαμπάνε',es:'Mbabane'},'Africa/Sao_Tome':{el:'Σάο Τομέ',es:'Santo Tomé'},
+    'Africa/Douala':{el:'Ντουάλα',es:'Duala'},'Africa/Asmera':{el:'Ασμάρα',es:'Asmara'},
+    'Africa/Juba':{el:'Τζούμπα',es:'Yuba'},'Africa/Lubumbashi':{el:'Λουμπουμπάσι',es:'Lubumbashi'},
+    'Africa/El_Aaiun':{el:'Ελ Αγιούν',es:'El Aaiún'},
+
+    'Asia/Amman':{el:'Αμμάν',es:'Amán'},'Asia/Baghdad':{el:'Βαγδάτη',es:'Bagdad'},
+    'Asia/Baku':{el:'Μπακού',es:'Bakú'},'Asia/Bangkok':{el:'Μπανγκόκ',es:'Bangkok'},
+    'Asia/Beirut':{el:'Βηρυτός',es:'Beirut'},'Asia/Bishkek':{el:'Μπισκέκ',es:'Biskek'},
+    'Asia/Colombo':{el:'Κολόμπο',es:'Colombo'},'Asia/Damascus':{el:'Δαμασκός',es:'Damasco'},
+    'Asia/Dhaka':{el:'Ντάκα',es:'Daca'},'Asia/Dubai':{el:'Ντουμπάι',es:'Dubái'},
+    'Asia/Dushanbe':{el:'Ντουσάνμπε',es:'Dusambé'},'Asia/Hong_Kong':{el:'Χονγκ Κονγκ',es:'Hong Kong'},
+    'Asia/Irkutsk':{el:'Ιρκούτσκ',es:'Irkutsk'},'Asia/Jakarta':{el:'Τζακάρτα',es:'Yakarta'},
+    'Asia/Jerusalem':{el:'Ιερουσαλήμ',es:'Jerusalén'},'Asia/Kabul':{el:'Καμπούλ',es:'Kabul'},
+    'Asia/Karachi':{el:'Καράτσι',es:'Karachi'},'Asia/Katmandu':{el:'Κατμαντού',es:'Katmandú'},
+    'Asia/Krasnoyarsk':{el:'Κρασνογιάρσκ',es:'Krasnoyarsk'},'Asia/Kuala_Lumpur':{el:'Κουάλα Λουμπούρ',es:'Kuala Lumpur'},
+    'Asia/Kuwait':{el:'Κουβέιτ',es:'Kuwait'},'Asia/Macau':{el:'Μακάο',es:'Macao'},
+    'Asia/Manila':{el:'Μανίλα',es:'Manila'},'Asia/Muscat':{el:'Μασκάτ',es:'Mascate'},
+    'Asia/Novosibirsk':{el:'Νοβοσιμπίρσκ',es:'Novosibirsk'},'Asia/Omsk':{el:'Ομσκ',es:'Omsk'},
+    'Asia/Phnom_Penh':{el:'Πνομ Πενχ',es:'Nom Pen'},'Asia/Pyongyang':{el:'Πιονγκγιάνγκ',es:'Pionyang'},
+    'Asia/Qatar':{el:'Κατάρ',es:'Catar'},'Asia/Riyadh':{el:'Ριάντ',es:'Riad'},
+    'Asia/Seoul':{el:'Σεούλ',es:'Seúl'},'Asia/Shanghai':{el:'Σανγκάη',es:'Shanghái'},
+    'Asia/Singapore':{el:'Σιγκαπούρη',es:'Singapur'},'Asia/Taipei':{el:'Ταϊπέι',es:'Taipéi'},
+    'Asia/Tashkent':{el:'Τασκένδη',es:'Taskent'},'Asia/Tbilisi':{el:'Τιφλίδα',es:'Tiflis'},
+    'Asia/Tehran':{el:'Τεχεράνη',es:'Teherán'},'Asia/Tokyo':{el:'Τόκιο',es:'Tokio'},
+    'Asia/Ulaanbaatar':{el:'Ουλάν Μπατόρ',es:'Ulán Bator'},'Asia/Vientiane':{el:'Βιεντιάν',es:'Vientián'},
+    'Asia/Vladivostok':{el:'Βλαδιβοστόκ',es:'Vladivostok'},'Asia/Yekaterinburg':{el:'Αικατερίνμπουργκ',es:'Ekaterimburgo'},
+    'Asia/Yerevan':{el:'Ερεβάν',es:'Ereván'},'Asia/Almaty':{el:'Αλμάτι',es:'Almaty'},
+    'Asia/Ashgabat':{el:'Ασγκαμπάτ',es:'Asjabad'},'Asia/Yakutsk':{el:'Γιακούτσκ',es:'Yakutsk'},
+    'Asia/Aden':{el:'Άντεν',es:'Adén'},'Asia/Thimphu':{el:'Θίμφου',es:'Timbu'},
+    'Asia/Rangoon':{el:'Ρανγκούν',es:'Rangún'},'Asia/Calcutta':{el:'Καλκούτα',es:'Calcuta'},
+    'Asia/Magadan':{el:'Μαγκαντάν',es:'Magadán'},'Asia/Sakhalin':{el:'Σαχαλίνη',es:'Sajalín'},
+    'Asia/Kamchatka':{el:'Καμτσάτκα',es:'Kamchatka'},'Asia/Chita':{el:'Τσιτά',es:'Chitá'},
+    'Asia/Novokuznetsk':{el:'Νοβοκουζνέτσκ',es:'Novokuznetsk'},'Asia/Barnaul':{el:'Μπαρναούλ',es:'Barnaul'},
+    'Asia/Tomsk':{el:'Τόμσκ',es:'Tomsk'},'Asia/Oral':{el:'Ουράλσκ',es:'Oral'},
+    'Asia/Qyzylorda':{el:'Κιζιλόρντα',es:'Kizilorda'},'Asia/Samarkand':{el:'Σαμαρκάνδη',es:'Samarcanda'},
+    'Asia/Brunei':{el:'Μπρουνέι',es:'Brunéi'},'Asia/Dili':{el:'Ντίλι',es:'Dili'},
+    'Asia/Gaza':{el:'Γάζα',es:'Gaza'},'Asia/Hebron':{el:'Χεβρώνα',es:'Hebrón'},
+    'Asia/Nicosia':{el:'Λευκωσία',es:'Nicosia'},'Asia/Bahrain':{el:'Μπαχρέιν',es:'Baréin'},
+    'Asia/Urumqi':{el:'Ουρούμτσι',es:'Ürümqi'},
+
+    'America/New_York':{el:'Νέα Υόρκη',es:'Nueva York'},'America/Los_Angeles':{el:'Λος Άντζελες',es:'Los Ángeles'},
+    'America/Chicago':{el:'Σικάγο',es:'Chicago'},'America/Denver':{el:'Ντένβερ',es:'Denver'},
+    'America/Anchorage':{el:'Άνκορατζ',es:'Anchorage'},'America/Toronto':{el:'Τορόντο',es:'Toronto'},
+    'America/Vancouver':{el:'Βανκούβερ',es:'Vancouver'},'America/Mexico_City':{el:'Πόλη του Μεξικού',es:'Ciudad de México'},
+    'America/Bogota':{el:'Μπογκοτά',es:'Bogotá'},'America/Lima':{el:'Λίμα',es:'Lima'},
+    'America/Santiago':{el:'Σαντιάγο',es:'Santiago'},'America/Buenos_Aires':{el:'Μπουένος Άιρες',es:'Buenos Aires'},
+    'America/Sao_Paulo':{el:'Σάο Πάολο',es:'São Paulo'},'America/Caracas':{el:'Καράκας',es:'Caracas'},
+    'America/Havana':{el:'Αβάνα',es:'La Habana'},'America/Panama':{el:'Παναμάς',es:'Panamá'},
+    'America/Guatemala':{el:'Γουατεμάλα',es:'Guatemala'},'America/Managua':{el:'Μανάγκουα',es:'Managua'},
+    'America/Costa_Rica':{el:'Σαν Χοσέ',es:'San José'},'America/Montevideo':{el:'Μοντεβιδέο',es:'Montevideo'},
+    'America/Asuncion':{el:'Ασουνσιόν',es:'Asunción'},'America/La_Paz':{el:'Λα Πας',es:'La Paz'},
+    'America/Guayaquil':{el:'Γουαγιακίλ',es:'Guayaquil'},'America/Port-au-Prince':{el:'Πορτ-ο-Πρενς',es:'Puerto Príncipe'},
+    'America/Santo_Domingo':{el:'Σάντο Ντομίνγκο',es:'Santo Domingo'},'America/Jamaica':{el:'Τζαμάικα',es:'Jamaica'},
+    'America/Nassau':{el:'Νασάου',es:'Nasáu'},'Pacific/Honolulu':{el:'Χονολουλού',es:'Honolulu'},
+    'America/El_Salvador':{el:'Ελ Σαλβαδόρ',es:'San Salvador'},'America/Tegucigalpa':{el:'Τεγκουσιγκάλπα',es:'Tegucigalpa'},
+    'America/Recife':{el:'Ρεσίφε',es:'Recife'},'America/Manaus':{el:'Μανάους',es:'Manaos'},
+    'America/Puerto_Rico':{el:'Πουέρτο Ρίκο',es:'Puerto Rico'},'America/Curacao':{el:'Κουρασάο',es:'Curazao'},
+    'America/Aruba':{el:'Αρούμπα',es:'Aruba'},'America/Guadeloupe':{el:'Γουαδελούπη',es:'Guadalupe'},
+    'America/Martinique':{el:'Μαρτινίκα',es:'Martinica'},'America/Port_of_Spain':{el:'Πορτ οφ Σπέιν',es:'Puerto España'},
+    'America/Paramaribo':{el:'Παραμαρίμπο',es:'Paramaribo'},'America/Cayenne':{el:'Καγιέν',es:'Cayena'},
+    'America/Grand_Turk':{el:'Γκραντ Τερκ',es:'Gran Turca'},'America/Phoenix':{el:'Φοίνιξ',es:'Phoenix'},
+    'America/Detroit':{el:'Ντιτρόιτ',es:'Detroit'},'America/Boise':{el:'Μπόις',es:'Boise'},
+    'America/Juneau':{el:'Τζούνο',es:'Juneau'},'America/Halifax':{el:'Χάλιφαξ',es:'Halifax'},
+    'America/Winnipeg':{el:'Γουίνιπεγκ',es:'Winnipeg'},'America/Edmonton':{el:'Έντμοντον',es:'Edmonton'},
+    'America/Regina':{el:'Ρετζάινα',es:'Regina'},'America/St_Johns':{el:'Σεντ Τζονς',es:'San Juan de Terranova'},
+    'America/Whitehorse':{el:'Γουάιτχορς',es:'Whitehorse'},'America/Belize':{el:'Μπελίζ',es:'Belice'},
+    'America/Barbados':{el:'Μπαρμπάντος',es:'Barbados'},'America/Grenada':{el:'Γρενάδα',es:'Granada'},
+    'America/Dominica':{el:'Ντομίνικα',es:'Dominica'},'America/St_Lucia':{el:'Αγία Λουκία',es:'Santa Lucía'},
+    'America/St_Kitts':{el:'Σεντ Κιτς',es:'San Cristóbal'},'America/St_Vincent':{el:'Άγιος Βικέντιος',es:'San Vicente'},
+    'America/Antigua':{el:'Αντίγκουα',es:'Antigua'},'America/Anguilla':{el:'Ανγκουίλα',es:'Anguila'},
+    'America/Montserrat':{el:'Μοντσερράτ',es:'Montserrat'},'America/Cayman':{el:'Κέιμαν',es:'Caimán'},
+    'America/Tortola':{el:'Τορτόλα',es:'Tórtola'},
+
+    'Australia/Sydney':{el:'Σίδνεϊ',es:'Sídney'},'Australia/Melbourne':{el:'Μελβούρνη',es:'Melbourne'},
+    'Australia/Brisbane':{el:'Μπρίσμπεϊν',es:'Brisbane'},'Australia/Perth':{el:'Περθ',es:'Perth'},
+    'Australia/Adelaide':{el:'Αδελαΐδα',es:'Adelaida'},'Australia/Darwin':{el:'Ντάργουιν',es:'Darwin'},
+    'Australia/Hobart':{el:'Χόμπαρτ',es:'Hobart'},
+    'Pacific/Auckland':{el:'Όκλαντ',es:'Auckland'},'Pacific/Fiji':{el:'Φίτζι',es:'Fiyi'},
+    'Pacific/Guam':{el:'Γκουάμ',es:'Guam'},'Pacific/Apia':{el:'Άπια',es:'Apia'},
+    'Pacific/Tongatapu':{el:'Τονγκατάπου',es:'Tongatapu'},'Pacific/Noumea':{el:'Νουμέα',es:'Numea'},
+    'Pacific/Port_Moresby':{el:'Πορτ Μόρεσμπι',es:'Port Moresby'},
+    'Australia/Broken_Hill':{el:'Μπρόκεν Χιλ',es:'Broken Hill'},'Pacific/Rarotonga':{el:'Ραροτόνγκα',es:'Rarotonga'},
+    'Pacific/Tahiti':{el:'Ταϊτή',es:'Tahití'},'Pacific/Pago_Pago':{el:'Πάγκο Πάγκο',es:'Pago Pago'},
+    'Pacific/Palau':{el:'Παλάου',es:'Palaos'},'Pacific/Efate':{el:'Εφάτε',es:'Éfate'},
+    'Pacific/Guadalcanal':{el:'Γουαδαλκανάλ',es:'Guadalcanal'},'Pacific/Funafuti':{el:'Φουναφούτι',es:'Funafuti'},
+    'Pacific/Majuro':{el:'Ματζούρο',es:'Majuro'},'Pacific/Nauru':{el:'Ναούρου',es:'Nauru'},
+
+    'Indian/Antananarivo':{el:'Ανταναναρίβο',es:'Antananarivo'},'Indian/Mahe':{el:'Σεϋχέλλες',es:'Seychelles'},
+    'Indian/Maldives':{el:'Μαλδίβες',es:'Maldivas'},'Indian/Mauritius':{el:'Μαυρίκιος',es:'Mauricio'},
+    'Indian/Reunion':{el:'Ρεϋνιόν',es:'Reunión'},'Indian/Comoro':{el:'Κομόρες',es:'Comoras'},
+    'Indian/Chagos':{el:'Τσάγκος',es:'Chagos'},'Indian/Christmas':{el:'Νησί Χριστουγέννων',es:'Isla de Navidad'},
+    'Indian/Cocos':{el:'Νησιά Κόκος',es:'Islas Cocos'}
+  };
+
+  /* =========================================================
+     Regional compass direction — where a country typically sits
+     within its own continent/world region (e.g. Greece = ΝΑ, i.e.
+     South-Eastern Europe), the same kind of label an atlas uses
+     ("Western Europe", "Southeast Asia", "Southern Africa"). This
+     is a standard geographic classification, not a live bearing
+     computed from the viewer's position — it reads the same for
+     everyone, which is what makes it a stable "fact about the
+     place" rather than something that changes per user. Κ/C marks
+     a handful of landlocked "Central" regions (Central Africa,
+     Central Asia, Central America) where that is the standard
+     term rather than a compass point. A few huge, multi-region
+     countries (US, Canada, Russia, Brazil, Australia, Chile,
+     Argentina) get specific per-zone overrides below, since one
+     label for the whole country would misrepresent most of their
+     cities (Vladivostok is nothing like Moscow's part of Russia).
+     Very small/scattered island territories are left out rather
+     than force a guess.
+     ========================================================= */
+  var COUNTRY_DIRECTION = {
+    // Europe
+    GR:'ΝΑ',AL:'ΝΑ',BA:'ΝΑ',HR:'ΝΑ',ME:'ΝΑ',MK:'ΝΑ',RS:'ΝΑ',SI:'ΝΑ',CY:'ΝΑ',TR:'ΝΑ',
+    DK:'Β',EE:'Β',FI:'Β',IS:'Β',IE:'Β',LV:'Β',LT:'Β',NO:'Β',SE:'Β',GB:'Β',FO:'Β',SJ:'Β',
+    AT:'Δ',BE:'Δ',FR:'Δ',DE:'Δ',LI:'Δ',LU:'Δ',MC:'Δ',NL:'Δ',CH:'Δ',
+    AD:'Ν',IT:'Ν',MT:'Ν',PT:'Ν',SM:'Ν',VA:'Ν',ES:'Ν',
+    BY:'Α',BG:'Α',CZ:'Α',HU:'Α',MD:'Α',PL:'Α',RO:'Α',SK:'Α',UA:'Α',
+    // Africa
+    DZ:'Β',EG:'Β',LY:'Β',MA:'Β',TN:'Β',EH:'Β',
+    SN:'Δ',GM:'Δ',GW:'Δ',GN:'Δ',SL:'Δ',LR:'Δ',CI:'Δ',GH:'Δ',TG:'Δ',BJ:'Δ',ML:'Δ',MR:'Δ',BF:'Δ',NE:'Δ',CV:'Δ',NG:'Δ',
+    CM:'Κ',CF:'Κ',TD:'Κ',CG:'Κ',CD:'Κ',GA:'Κ',GQ:'Κ',ST:'Κ',
+    ET:'Α',ER:'Α',DJ:'Α',SO:'Α',KE:'Α',UG:'Α',RW:'Α',BI:'Α',TZ:'Α',SS:'Α',SD:'Α',MG:'Α',KM:'Α',SC:'Α',MU:'Α',YT:'Α',RE:'Α',IO:'Α',
+    ZA:'Ν',NA:'Ν',BW:'Ν',ZW:'Ν',ZM:'Ν',MW:'Ν',MZ:'Ν',LS:'Ν',SZ:'Ν',AO:'ΝΔ',
+    // Asia
+    IL:'Δ',PS:'Δ',LB:'Δ',SY:'Δ',JO:'Δ',IQ:'Δ',SA:'Δ',YE:'Δ',OM:'Δ',AE:'Δ',QA:'Δ',BH:'Δ',KW:'Δ',GE:'Δ',AM:'Δ',AZ:'Δ',
+    KZ:'Κ',UZ:'Κ',TM:'Κ',KG:'Κ',TJ:'Κ',AF:'Κ',
+    IN:'Ν',PK:'Ν',BD:'Ν',LK:'Ν',NP:'Ν',BT:'Ν',MV:'Ν',
+    TH:'ΝΑ',VN:'ΝΑ',LA:'ΝΑ',KH:'ΝΑ',MM:'ΝΑ',MY:'ΝΑ',SG:'ΝΑ',ID:'ΝΑ',BN:'ΝΑ',PH:'ΝΑ',TL:'ΝΑ',
+    CN:'Α',JP:'Α',KR:'Α',KP:'Α',TW:'Α',HK:'Α',MO:'Α',MN:'Α',
+    // Americas
+    MX:'Κ',GT:'Κ',BZ:'Κ',HN:'Κ',SV:'Κ',NI:'Κ',CR:'Κ',PA:'Κ',
+    CU:'ΝΑ',JM:'ΝΑ',HT:'ΝΑ',DO:'ΝΑ',PR:'ΝΑ',BS:'ΝΑ',TT:'ΝΑ',BB:'ΝΑ',
+    AG:'ΝΑ',AI:'ΝΑ',AW:'ΝΑ',BL:'ΝΑ',BQ:'ΝΑ',CW:'ΝΑ',DM:'ΝΑ',GD:'ΝΑ',GP:'ΝΑ',KN:'ΝΑ',KY:'ΝΑ',LC:'ΝΑ',MF:'ΝΑ',MQ:'ΝΑ',MS:'ΝΑ',SX:'ΝΑ',TC:'ΝΑ',VC:'ΝΑ',VG:'ΝΑ',VI:'ΝΑ',
+    CO:'Β',VE:'Β',GY:'Β',SR:'Β',GF:'Β',EC:'Β',
+    PE:'Δ',BO:'Δ',PY:'Κ',UY:'Ν',
+    GL:'Β',
+    // Oceania
+    NZ:'ΝΑ',FJ:'ΝΑ',PG:'ΝΑ',SB:'ΝΑ',VU:'ΝΑ',NC:'ΝΑ',WS:'ΝΑ',TO:'ΝΑ',KI:'ΝΑ',TV:'ΝΑ',NR:'ΝΑ',PW:'ΝΑ',FM:'ΝΑ',MH:'ΝΑ',MP:'ΝΑ',GU:'ΝΑ',PF:'ΝΑ',CK:'ΝΑ',NU:'ΝΑ',PN:'ΝΑ',WF:'ΝΑ',
+    // Misc
+    AQ:'Ν',TF:'Ν',GS:'Ν',SH:'Δ',FK:'Ν',UM:'ΝΑ',BM:'Β',CX:'ΝΑ',CC:'ΝΑ',
+    IR:'Δ',GI:'Ν',GG:'Δ',JE:'Δ',IM:'Β',AX:'Β',PM:'Α',TK:'ΝΑ',NF:'ΝΑ',AS:'ΝΑ'
+  };
+  var COUNTRY_DIRECTION_ES = {
+    ΝΑ:'SE',Β:'N',Δ:'O',Ν:'S',Α:'E',ΝΔ:'SO',ΒΑ:'NE',ΒΔ:'NO',Κ:'C'
+  };
+  var ZONE_DIRECTION_OVERRIDE = {
+    // United States — East/Central/Mountain/Pacific/Alaska/Hawaii
+    'America/New_York':'Α','America/Detroit':'Α','America/Indianapolis':'Α','America/Indiana/Knox':'Α',
+    'America/Indiana/Marengo':'Α','America/Indiana/Petersburg':'Α','America/Indiana/Tell_City':'Α',
+    'America/Indiana/Vevay':'Α','America/Indiana/Vincennes':'Α','America/Indiana/Winamac':'Α',
+    'America/Kentucky/Monticello':'Α','America/Louisville':'Α',
+    'America/Chicago':'Κ','America/Menominee':'Κ','America/North_Dakota/Beulah':'Κ',
+    'America/North_Dakota/Center':'Κ','America/North_Dakota/New_Salem':'Κ',
+    'America/Denver':'Δ','America/Boise':'Δ','America/Phoenix':'Δ',
+    'America/Los_Angeles':'Δ','America/Metlakatla':'Δ','America/Sitka':'Δ','America/Juneau':'Δ',
+    'America/Anchorage':'ΒΔ','America/Nome':'ΒΔ','America/Adak':'ΒΔ','America/Yakutat':'ΒΔ',
+    'Pacific/Honolulu':'ΝΔ',
+    // Canada
+    'America/Halifax':'Α','America/Moncton':'Α','America/Glace_Bay':'Α','America/St_Johns':'Α',
+    'America/Goose_Bay':'Α','America/Toronto':'Α','America/Iqaluit':'Β',
+    'America/Winnipeg':'Κ','America/Regina':'Κ','America/Swift_Current':'Κ','America/Resolute':'Β',
+    'America/Edmonton':'Δ','America/Vancouver':'Δ','America/Whitehorse':'ΒΔ','America/Dawson':'ΒΔ',
+    'America/Rankin_Inlet':'Β','America/Cambridge_Bay':'Β','America/Inuvik':'Β',
+    'America/Blanc-Sablon':'Α','America/Coral_Harbour':'Α','America/Creston':'Δ',
+    'America/Dawson_Creek':'Δ','America/Fort_Nelson':'Δ',
+    // Russia — Europe through Far East
+    'Europe/Moscow':'Α','Europe/Kaliningrad':'Α','Europe/Samara':'Α','Europe/Kirov':'Α',
+    'Europe/Volgograd':'Α','Europe/Saratov':'Α','Europe/Astrakhan':'Α','Europe/Ulyanovsk':'Α',
+    'Asia/Yekaterinburg':'ΒΑ','Asia/Omsk':'ΒΑ','Asia/Novosibirsk':'ΒΑ','Asia/Barnaul':'ΒΑ',
+    'Asia/Tomsk':'ΒΑ','Asia/Novokuznetsk':'ΒΑ','Asia/Krasnoyarsk':'ΒΑ','Asia/Irkutsk':'ΒΑ',
+    'Asia/Chita':'ΒΑ','Asia/Yakutsk':'ΒΑ','Asia/Vladivostok':'ΒΑ','Asia/Khandyga':'ΒΑ',
+    'Asia/Sakhalin':'ΒΑ','Asia/Magadan':'ΒΑ','Asia/Srednekolymsk':'ΒΑ','Asia/Kamchatka':'ΒΑ',
+    'Asia/Anadyr':'ΒΑ','Asia/Ust-Nera':'ΒΑ',
+    // Brazil
+    'America/Sao_Paulo':'Α','America/Bahia':'Α','America/Fortaleza':'Α','America/Recife':'Α',
+    'America/Maceio':'Α','America/Belem':'Α','America/Araguaina':'Α','America/Noronha':'Α',
+    'America/Cuiaba':'Κ','America/Campo_Grande':'Κ','America/Manaus':'Δ','America/Porto_Velho':'Δ',
+    'America/Boa_Vista':'Β','America/Rio_Branco':'Δ','America/Eirunepe':'Δ','America/Santarem':'Δ',
+    // Australia (east/centre/west)
+    'Australia/Sydney':'ΝΑ','Australia/Melbourne':'ΝΑ','Australia/Brisbane':'ΝΑ','Australia/Hobart':'ΝΑ',
+    'Australia/Lord_Howe':'ΝΑ','Australia/Broken_Hill':'Ν','Australia/Adelaide':'Ν',
+    'Australia/Darwin':'Β','Australia/Perth':'Δ','Australia/Eucla':'Δ','Australia/Lindeman':'ΝΑ',
+    'Antarctica/Macquarie':'Ν',
+    // Chile / Argentina (long north–south spread)
+    'America/Santiago':'Ν','Pacific/Easter':'Δ','America/Punta_Arenas':'Ν','America/Coyhaique':'Ν',
+    'America/Buenos_Aires':'Ν','America/Cordoba':'Ν','America/Mendoza':'Δ','America/Argentina/Salta':'Δ',
+    'America/Jujuy':'Δ','America/Catamarca':'Δ','America/Argentina/La_Rioja':'Δ',
+    'America/Argentina/San_Juan':'Δ','America/Argentina/San_Luis':'Δ','America/Argentina/Tucuman':'Δ',
+    'America/Argentina/Rio_Gallegos':'Ν','America/Argentina/Ushuaia':'Ν'
+  };
+
+  function getDirection(zone, lang){
+    zone = canon(zone);
+    var dir = ZONE_DIRECTION_OVERRIDE[zone];
+    if (!dir){
+      var cc = ZONE_COUNTRY[zone];
+      dir = cc ? COUNTRY_DIRECTION[cc] : null;
+    }
+    if (!dir) return '';
+    if (lang === 'es') return COUNTRY_DIRECTION_ES[dir] || dir;
+    if (lang === 'en'){
+      var map = {Β:'N',ΒΑ:'NE',Α:'E',ΝΑ:'SE',Ν:'S',ΝΔ:'SW',Δ:'W',ΒΔ:'NW',Κ:'C'};
+      return map[dir] || dir;
+    }
+    return dir.split('').join('.') + '.'; // EL style, matches the user's own "Ν.Α." example
+  }
+
+  /* Localized name for a zone's place, honoring translations where
+     they exist and falling back to the original data cleanly
+     otherwise. `full` controls whether an untranslated fallback
+     shows the multi-segment path (nice for disambiguating rows in
+     the full zone browser, e.g. "Argentina / Ushuaia") or just the
+     final segment (nicer for the single-line location guess). */
+  function getDisplayCityName(zone, lang, full){
+    var entry = CITY_NAMES[zone] || CITY_NAMES[canon(zone)];
+    if (entry && lang !== 'en' && entry[lang]) return entry[lang];
+    if (full){
+      var parts = zone.split('/');
+      return parts.slice(1).join(' / ').replace(/_/g,' ') || zone;
+    }
+    return humanizeZoneCity(zone);
+  }
+
+  var detectedZone = '—';
+  try { detectedZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '—'; } catch(e){}
+
+  function humanizeZoneCity(zone){
+    var parts = zone.split('/');
+    return (parts[parts.length - 1] || zone).replace(/_/g,' ');
+  }
+
+  function updateLocationGuess(){
+    var city = getDisplayCityName(detectedZone, currentLang, false);
+    var countryCode = countryOf(detectedZone);
+    var text = city;
+    if (countryCode){
+      try {
+        var dn = new Intl.DisplayNames([currentLang], { type: 'region' });
+        var countryName = dn.of(countryCode);
+        if (countryName) text = city + ', ' + countryName;
+      } catch(e){ /* Intl.DisplayNames unsupported — fall back to city only */ }
+    }
+    zoneGuessEl.textContent = text;
+    zoneRawEl.textContent = detectedZone;
+  }
+  updateLocationGuess();
+
+  /* ---------- One timeline for ms + µs ----------
+     Date gives whole milliseconds; performance.now() gives a much finer
+     but SEPARATE monotonic counter whose zero is the page load, not the
+     Unix epoch. Reading the µs digits straight off performance.now()
+     would therefore not be "the next digit" of the Date time at all.
+     Instead we align the two once: spin until Date.now() ticks over to
+     the next millisecond, note performance.now() at that instant, and
+     keep the difference. From then on  epoch = performance.now() + offset,
+     so ms and µs are two parts of the same number and always agree.
+     The alignment is re-checked every second against Date (a clock step,
+     NTP slew or a device sleep makes it re-sync) and the displayed time
+     never runs backwards. */
+  var HAS_PERF = (typeof performance !== 'undefined' && typeof performance.now === 'function');
+  var hr = { offInt: 0, offFrac: 0, aligned: false, lastMs: 0, lastFrac: 0, perfRes: null, dateRes: null };
+
+  function hrSync(maxSpinMs){
+    if (!HAS_PERF) return;
+    var limit = maxSpinMs || 4;
+    var t0 = performance.now(), d0 = Date.now(), d1 = d0, p1 = t0;
+    while (d1 === d0 && (p1 - t0) < limit){ d1 = Date.now(); p1 = performance.now(); }
+    var off;
+    if (d1 !== d0){ off = d1 - p1; hr.aligned = true; }               // caught the exact ms tick
+    else { off = Date.now() - performance.now(); hr.aligned = false; } // Date too coarse: best effort
+    var jump = Math.abs(off - (hr.offInt + hr.offFrac));
+    hr.offInt = Math.round(off);
+    hr.offFrac = off - hr.offInt;
+    if (jump > 50){ hr.lastMs = 0; hr.lastFrac = 0; } // real clock step: accept it, don't hold the old value
+  }
+
+  function hrNow(){
+    if (!HAS_PERF){ var t = Date.now(); return { ms: t, frac: 0, p: 0 }; }
+    var p = performance.now();
+    var q = p + hr.offFrac;
+    var f = Math.floor(q);
+    var ms = hr.offInt + f, frac = q - f;
+    if (ms < hr.lastMs || (ms === hr.lastMs && frac < hr.lastFrac)){ ms = hr.lastMs; frac = hr.lastFrac; } // monotonic
+    hr.lastMs = ms; hr.lastFrac = frac;
+    return { ms: ms, frac: frac, p: p };
+  }
+
+  function hrCheckDrift(ms){
+    var tol = Math.max(2, (hr.dateRes || 1) + 1);
+    if (Math.abs(ms - Date.now()) > tol) hrSync(4);
+  }
+
+  /* Measures the smallest step each clock actually takes in a ~6 ms
+     window — that is the real resolution this browser gives us. */
+  function probeResolution(){
+    if (!HAS_PERF) return;
+    var lp = performance.now(), ld = Date.now(), end = lp + 6, minP = Infinity, minD = Infinity;
+    for (;;){
+      var p = performance.now(), d = Date.now();
+      if (p !== lp){ if (p - lp < minP) minP = p - lp; lp = p; }
+      if (d !== ld){ if (d - ld < minD) minD = d - ld; ld = d; }
+      if (p > end) break;
+    }
+    hr.perfRes = isFinite(minP) ? minP : null; // null = no step seen in 6 ms, i.e. coarser than that
+    hr.dateRes = isFinite(minD) ? minD : null;
+  }
+
+  function fmtRes(ms){
+    if (ms === null || ms === undefined) return '> 6 ms';
+    var us = ms * 1000;
+    if (us >= 1000) return '\u2248 ' + (Math.round(us / 100) / 10) + ' ms';
+    return '\u2248 ' + (Math.round(us * 10) / 10) + ' \u00b5s';
+  }
+
+  function renderRes(){
+    if (!resLineEl) return;
+    if (!HAS_PERF){ resLineEl.textContent = ''; return; }
+    var s = T('res_line').replace('{p}', fmtRes(hr.perfRes)).replace('{d}', fmtRes(hr.dateRes));
+    if (!hr.aligned) s += ' \u00b7 ' + T('res_coarse');
+    resLineEl.textContent = s;
+  }
+
+  function setTxt(el, v){ if (el._v !== v){ el._v = v; el.textContent = v; } }
+
+  function renderChrono(t){
+    var now = new Date(t.ms);
+    setTxt(segH, pad(now.getHours(), 2));
+    setTxt(segM, pad(now.getMinutes(), 2));
+    setTxt(segS, pad(now.getSeconds(), 2));
+    setTxt(segMs, pad(now.getMilliseconds(), 3));
+    if (HAS_PERF){
+      setTxt(segUs, pad(Math.min(999, Math.floor(t.frac * 1000)), 3));
+      // Tier 3: deterministic filler, NOT a measurement (see tier notes above).
+      setTxt(segNs, pad(Math.floor(((t.p * 997.0) % 1) * 1000), 3));
+    } else {
+      setTxt(segUs, '---'); setTxt(segNs, '---');
+    }
+    setTxt(utcLine, 'UTC ' + pad(now.getUTCHours(), 2) + ':' + pad(now.getUTCMinutes(), 2) + ':' + pad(now.getUTCSeconds(), 2));
+  }
+
+  /* One scheduler drives everything and only while this screen is really
+     on display: the app keeps every module's script alive for its whole
+     session, and a 60 fps loop plus timers on a hidden screen just burns
+     battery. Zone rows tick on the same second boundary as the master
+     chronometer (a free-running setInterval drifts against it). */
+  var lastSecond = -1;
+
+  function isScreenActive(){
+    return !document.hidden && !!wcRoot && wcRoot.classList.contains('active');
+  }
+
+  function frame(){
+    if (!isScreenActive()){ setTimeout(frame, 150); return; }
+    var t = hrNow();
+    renderChrono(t);
+    var sec = Math.floor(t.ms / 1000);
+    if (sec !== lastSecond){
+      lastSecond = sec;
+      hrCheckDrift(t.ms);
+      onSecond(t.ms);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function onSecond(ms){
+    tickEarthAge(ms);
+    refreshVisibleZoneTimes(ms);
+    for (var i = 0; i < tickListeners.length; i++){
+      try { tickListeners[i](ms); } catch(e){ if (!tickListeners[i]._err){ tickListeners[i]._err = 1; console.error('[World Clock] tick listener failed', e); } }
+    }
+  }
+
+  function startClock(){
+    hrSync(25);
+    probeResolution();
+    renderRes();
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden) hrSync(4); });
+    window.addEventListener('pageshow', function(){ hrSync(4); });
+    requestAnimationFrame(frame);
+  }
+
+  /* =========================================================
+     AGE OF EARTH
+     Best current scientific estimate: 4.54 billion years,
+     ± 50 million years (radiometric dating — Canyon Diablo /
+     oldest zircons). Anchored to a fixed reference timestamp,
+     then advanced by real elapsed time since. The "billions of
+     years" figure is the scientifically meaningful one; the
+     ticking days/hours/seconds below it are explicitly framed
+     as illustrative, since they sit many orders of magnitude
+     below the actual uncertainty band.
+     ========================================================= */
+  var EARTH_AGE_YEARS_AT_ANCHOR = 4540000000;
+  var ANCHOR_MS = Date.UTC(2024, 0, 1, 0, 0, 0);
+  var MS_PER_YEAR = 365.2425 * 24 * 3600 * 1000; // Gregorian mean year
+
+  var earthYearsEl = document.getElementById('earthYears');
+  var earthIllustrativeEl = document.getElementById('earthIllustrative');
+
+  function formatIntLocalized(n){
+    var s = String(Math.floor(n));
+    var out = '';
+    var sep = (currentLang === 'en') ? ',' : '.';
+    for (var i=0; i<s.length; i++){
+      if (i>0 && (s.length-i) % 3 === 0) out += sep;
+      out += s[i];
+    }
+    return out;
+  }
+
+  function tickEarthAge(nowMs){
+    var elapsedMs = (nowMs || Date.now()) - ANCHOR_MS;
+    var elapsedYearsFloat = elapsedMs / MS_PER_YEAR;
+    var totalYears = EARTH_AGE_YEARS_AT_ANCHOR + Math.floor(elapsedYearsFloat);
+    earthYearsEl.textContent = formatIntLocalized(totalYears);
+
+    var yearsFrac = elapsedYearsFloat - Math.floor(elapsedYearsFloat);
+    var msIntoYear = yearsFrac * MS_PER_YEAR;
+    var totalSec = Math.floor(msIntoYear / 1000);
+    var days = Math.floor(totalSec / 86400);
+    var h = Math.floor((totalSec % 86400) / 3600);
+    var m = Math.floor((totalSec % 3600) / 60);
+    var s = totalSec % 60;
+    earthIllustrativeEl.textContent = '+ ' + pad(days,3) + 'd ' + pad(h,2)+':'+pad(m,2)+':'+pad(s,2);
+  }
+  tickEarthAge();
+
+  /* =========================================================
+     WORLD TIME ZONES — full IANA database via
+     Intl.supportedValuesOf('timeZone') (ES2022+), with a
+     graceful-degradation fallback list for older engines.
+     ========================================================= */
+  var FALLBACK_ZONES = [
+    'Africa/Cairo','Africa/Johannesburg','Africa/Lagos','Africa/Nairobi',
+    'America/Argentina/Buenos_Aires','America/Bogota','America/Chicago','America/Denver',
+    'America/Los_Angeles','America/Mexico_City','America/New_York','America/Sao_Paulo','America/Toronto',
+    'Asia/Bangkok','Asia/Dubai','Asia/Hong_Kong','Europe/Istanbul','Asia/Jakarta','Asia/Kolkata',
+    'Asia/Seoul','Asia/Shanghai','Asia/Singapore','Asia/Tokyo',
+    'Atlantic/Reykjavik','Australia/Sydney','Australia/Perth',
+    'Europe/Athens','Europe/Berlin','Europe/London','Europe/Madrid','Europe/Moscow',
+    'Europe/Paris','Europe/Rome','Pacific/Auckland','Pacific/Honolulu','UTC'
+  ];
+
+  function getAllZones(){
+    var z = FALLBACK_ZONES;
+    try {
+      if (typeof Intl.supportedValuesOf === 'function'){
+        var supported = Intl.supportedValuesOf('timeZone');
+        if (supported && supported.length) z = supported;
+      }
+    } catch(e){}
+    if (z.indexOf('UTC') === -1) z = z.concat(['UTC']);
+    return z;
+  }
+
+  var ALL_ZONES = getAllZones();
+
+  function continentOf(zone){
+    var idx = zone.indexOf('/');
+    if (idx === -1) return 'Etc';
+    var c = zone.slice(0, idx);
+    if (['Africa','America','Antarctica','Arctic','Asia','Atlantic','Australia','Europe','Indian','Pacific'].indexOf(c) !== -1) return c;
+    return 'Etc';
+  }
+
+  var CONTINENT_ORDER = ['Europe','America','Asia','Africa','Australia','Pacific','Atlantic','Indian','Arctic','Antarctica','Etc'];
+
+  var grouped = {};
+  ALL_ZONES.forEach(function(z){
+    var c = continentOf(z);
+    (grouped[c] = grouped[c] || []).push(z);
+  });
+  Object.keys(grouped).forEach(function(c){ grouped[c].sort(); });
+
+  var tzGroupsEl = document.getElementById('tzGroups');
+  var tzCountEl = document.getElementById('tzCount');
+  var tzEmptyEl = document.getElementById('tzEmpty');
+  var tzSearchEl = document.getElementById('tzSearch');
+
+  /* ---------- Per-zone numeric state ----------
+     The UTC offset is computed numerically (seconds) from Intl's own
+     calendar fields, so it works in every engine and the row clocks are
+     then plain arithmetic on one shared "now" — no Intl call per row per
+     second. Formatters and results are cached; nothing is rebuilt on a
+     keystroke. */
+  var partsFmt = {};   // zone -> Intl.DateTimeFormat (numeric fields, 24 h)
+  var dstCache = {};   // zone -> { key, has, minSec }
+  var dnCache = {};    // lang -> Intl.DisplayNames | null
+  var searchIdx = {};  // lang -> { zone: normalized search text }
+  var NEGATIVE_DST = { 'Africa/Casablanca': 1, 'Africa/El_Aaiun': 1 };
+  var lastTickMs = Date.now();
+
+  function zoneOffsetSec(zone, ms){
+    try {
+      var f = partsFmt[zone];
+      if (!f){
+        f = partsFmt[zone] = new Intl.DateTimeFormat('en-US', {
+          timeZone: zone, hourCycle: 'h23',
+          year: 'numeric', month: 'numeric', day: 'numeric',
+          hour: 'numeric', minute: 'numeric', second: 'numeric'
+        });
+      }
+      var p = f.formatToParts(ms), v = {};
+      for (var i = 0; i < p.length; i++){
+        if (p[i].type !== 'literal') v[p[i].type] = parseInt(p[i].value, 10);
+      }
+      var asUTC = Date.UTC(v.year, v.month - 1, v.day, v.hour % 24, v.minute, v.second);
+      return Math.round((asUTC - Math.floor(ms / 1000) * 1000) / 1000);
+    } catch(e){ return null; }
+  }
+
+  function fmtOffset(off){
+    if (off === null) return '';
+    if (off === 0) return 'UTC';
+    var a = Math.abs(off), h = Math.floor(a / 3600), m = Math.round((a % 3600) / 60);
+    if (m === 60){ h++; m = 0; }
+    return 'UTC' + (off < 0 ? '-' : '+') + pad(h, 2) + ':' + pad(m, 2);
+  }
+
+  function clockString(ms, off){
+    if (off === null) return '--:--:--';
+    var t = new Date(ms + off * 1000);
+    return pad(t.getUTCHours(), 2) + ':' + pad(t.getUTCMinutes(), 2) + ':' + pad(t.getUTCSeconds(), 2);
+  }
+
+  /* DST test. "Offset differs between January and July" is wrong for the
+     southern hemisphere (it shows DST in winter and hides it in summer),
+     and cannot tell DST from a permanent change of standard time.
+     Instead: sample the offset every 15 days over ~13 months around now.
+     A zone observes DST when the offset changes AND changes back (two or
+     more transitions in a window that always contains a full yearly
+     cycle); it is "in DST" when the current offset is above the lowest
+     one of that window. Morocco is the exception: tzdata models its
+     Ramadan clock-back as negative DST, so a "DST" badge would be the
+     wrong way round — it gets no badge. */
+  function dstWindow(zone, ms){
+    var key = Math.floor(ms / 432000000); // recompute every 5 days
+    var c = dstCache[zone];
+    if (c && c.key === key) return c;
+    var STEP = 15 * 86400000, start = ms - 13 * STEP, prev = null, trans = 0, min = Infinity;
+    for (var i = 0; i <= 26; i++){
+      var o = zoneOffsetSec(zone, start + i * STEP);
+      if (o === null) break;
+      if (prev !== null && o !== prev) trans++;
+      if (o < min) min = o;
+      prev = o;
+    }
+    c = dstCache[zone] = { key: key, has: trans >= 2, minSec: min };
+    return c;
+  }
+
+  function zoneIsDST(zone, ms, offSec){
+    if (offSec === null || NEGATIVE_DST[zone]) return false;
+    var w = dstWindow(zone, ms);
+    return w.has && offSec > w.minSec;
+  }
+
+  /* ---------- Names, countries, search ---------- */
+  function regionName(code, lang){
+    var dn = dnCache[lang];
+    if (dn === undefined){
+      try { dn = new Intl.DisplayNames([lang], { type: 'region' }); } catch(e){ dn = null; }
+      dnCache[lang] = dn;
+    }
+    if (!dn) return '';
+    try { return dn.of(code) || ''; } catch(e){ return ''; }
+  }
+
+  /* Accent- and case-insensitive: "αθηνα" finds "Αθήνα", "bogota" finds "Bogotá". */
+  function norm(s){
+    s = String(s).toLowerCase();
+    if (typeof s.normalize === 'function') s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return s.replace(/\u03c2/g, '\u03c3');
+  }
+
+  function searchKey(zone){
+    var m = searchIdx[currentLang] || (searchIdx[currentLang] = {});
+    if (m[zone] !== undefined) return m[zone];
+    var cc = countryOf(zone);
+    var parts = [zone.replace(/_/g, ' '), getDisplayCityName(zone, currentLang, true)];
+    if (cc){
+      parts.push(regionName(cc, currentLang));
+      if (currentLang !== 'en') parts.push(regionName(cc, 'en'));
+    }
+    return (m[zone] = norm(parts.join(' | ')));
+  }
+
+  var openContinents = {}; // track expand/collapse state across re-renders
+
+  /* ---------- Rows ---------- */
+  function refreshRowMeta(row, ms, minute){
+    var off = zoneOffsetSec(row._zone, ms);
+    row._offSec = off;
+    row._minute = minute;
+    var txt = fmtOffset(off);
+    if (row._offText !== txt){ row._offText = txt; row._offEl.textContent = txt; }
+    var dst = zoneIsDST(row._zone, ms, off);
+    if (row._dst !== dst){ row._dst = dst; row._dstEl.style.display = dst ? '' : 'none'; }
+  }
+
+  function buildZoneRow(zone){
+    var row = document.createElement('div');
+    row.className = 'tz-row';
+    row.setAttribute('data-zone', zone);
+    row._zone = zone;
+
+    var nameWrap = document.createElement('div');
+    nameWrap.className = 'tz-name';
+    var nameB = document.createElement('b');
+    nameB.textContent = getDisplayCityName(zone, currentLang, true);
+    nameWrap.appendChild(nameB);
+    nameWrap.title = zone;
+
+    var subBits = [];
+    var cc = countryOf(zone);
+    if (cc){ var cName = regionName(cc, currentLang); if (cName) subBits.push(cName); }
+    var dirLabel = getDirection(zone, currentLang);
+    if (dirLabel) subBits.push(dirLabel);
+    if (subBits.length){
+      var subEl = document.createElement('span');
+      subEl.className = 'tz-country';
+      subEl.textContent = subBits.join(' \u00b7 ');
+      nameWrap.appendChild(subEl);
+    }
+
+    var timeWrap = document.createElement('div');
+    timeWrap.className = 'tz-time';
+    row._timeEl = document.createElement('span');
+    row._timeEl.className = 'tz-time-value';
+    row._offEl = document.createElement('span');
+    row._offEl.className = 'tz-offset';
+    row._dstEl = document.createElement('span');
+    row._dstEl.className = 'tz-dst';
+    row._dstEl.textContent = T('dst');
+    row._dstEl.title = T('dst_title');
+    row._dstEl.style.display = 'none';
+    timeWrap.appendChild(row._timeEl);
+    timeWrap.appendChild(row._offEl);
+    timeWrap.appendChild(row._dstEl);
+
+    row.appendChild(nameWrap);
+    row.appendChild(timeWrap);
+
+    refreshRowMeta(row, lastTickMs, Math.floor(lastTickMs / 60000));
+    row._timeEl.textContent = clockString(lastTickMs, row._offSec);
+    return row;
+  }
+
+  /* Rows are only created for continents that are open, a few milliseconds
+     of work per animation frame, so opening "America" (~150 zones) or
+     searching a common letter never freezes a tablet. */
+  var buildToken = 0, buildQueue = [], pumping = false;
+  var clockNow = HAS_PERF ? function(){ return performance.now(); } : function(){ return Date.now(); };
+
+  function pump(){
+    if (pumping) return;
+    pumping = true;
+    var token = buildToken;
+    function step(){
+      if (token !== buildToken) return; // panel was rebuilt; a newer pump owns the queue
+      var t0 = clockNow();
+      while (buildQueue.length && (clockNow() - t0) < 10){
+        var task = buildQueue[0];
+        if (task.i >= task.zones.length){ buildQueue.shift(); continue; }
+        task.list.appendChild(buildZoneRow(task.zones[task.i++]));
+      }
+      if (buildQueue.length) requestAnimationFrame(step); else pumping = false;
+    }
+    step();
+  }
+
+  function enqueue(task){
+    if (task.i >= task.zones.length) return;
+    if (buildQueue.indexOf(task) === -1) buildQueue.push(task);
+    pump();
+  }
+
+  function rebuildTimezonePanel(){
+    var query = norm((tzSearchEl.value || '').trim());
+    buildToken++; buildQueue = []; pumping = false;
+    tzGroupsEl.innerHTML = '';
+    var totalShown = 0;
+
+    CONTINENT_ORDER.forEach(function(c){
+      var zones = grouped[c];
+      if (!zones || !zones.length) return;
+      var filtered = query ? zones.filter(function(z){ return searchKey(z).indexOf(query) !== -1; }) : zones;
+      if (!filtered.length) return;
+      totalShown += filtered.length;
+
+      var isOpen = !!(openContinents[c] || query);
+      var box = document.createElement('div');
+      box.className = 'tz-continent' + (isOpen ? ' open' : '');
+
+      var toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'zone-toggle';
+      toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      var contDict = DICT[currentLang].continents;
+      toggle.innerHTML = '<span>' + (contDict[c] || c) + '</span><span class="n">' + filtered.length + ' ' + T('zones_label') + '</span><span class="wc-caret">&#9656;</span>';
+
+      var list = document.createElement('div');
+      list.className = 'tz-list';
+      var task = { list: list, zones: filtered, i: 0 };
+
+      toggle.addEventListener('click', function(){
+        box.classList.toggle('open');
+        var nowOpen = box.classList.contains('open');
+        openContinents[c] = nowOpen;
+        toggle.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+        if (nowOpen){ enqueue(task); refreshVisibleZoneTimes(Date.now()); }
+      });
+
+      box.appendChild(toggle);
+      box.appendChild(list);
+      tzGroupsEl.appendChild(box);
+      if (isOpen) enqueue(task);
+    });
+
+    tzCountEl.textContent = totalShown + ' / ' + ALL_ZONES.length + ' ' + T('zones_label');
+    tzEmptyEl.style.display = totalShown ? 'none' : 'block';
+  }
+
+  tzSearchEl.addEventListener('input', rebuildTimezonePanel);
+
+  /* Called once per second (same tick as the master chronometer). Times are
+     arithmetic on cached offsets; the offset and the DST badge are
+     re-derived whenever the UTC minute changes, and only touch the DOM when
+     the value actually changed — so a zone that crosses a DST transition
+     while the app stays open updates by itself, within the same second. */
+  function refreshVisibleZoneTimes(ms){
+    lastTickMs = ms;
+    var minute = Math.floor(ms / 60000);
+    var rows = tzGroupsEl.querySelectorAll('.tz-continent.open .tz-row');
+    for (var i = 0; i < rows.length; i++){
+      var row = rows[i];
+      if (!row._timeEl) continue;
+      if (row._minute !== minute) refreshRowMeta(row, ms, minute);
+      var s = clockString(ms, row._offSec);
+      if (row._timeText !== s){ row._timeText = s; row._timeEl.textContent = s; }
+    }
+  }
+
+  /* =========================================================
+     Init
+     ========================================================= */
+  applyTranslations();
+  startClock();
+
+  /* ---------- Core API for the feature files (wc-*.js) ----------
+     The features never duplicate time-zone maths: they use these. */
+  function clockHM(ms, off){
+    var t = new Date(ms + off * 1000);
+    return pad(t.getUTCHours(), 2) + ':' + pad(t.getUTCMinutes(), 2);
+  }
+  var WCCore = {
+    lang: function(){ return currentLang; },
+    pad: pad, isActive: isScreenActive,
+    nowMs: function(){ return Date.now(); },
+    zonesAll: function(){ return ALL_ZONES; },
+    canon: canon, countryOf: countryOf, cityName: getDisplayCityName, regionName: regionName, norm: norm,
+    offsetSec: zoneOffsetSec, fmtOffset: fmtOffset, isDST: zoneIsDST, clockHM: clockHM,
+    detectedZone: detectedZone,
+    onSecond: function(fn){ tickListeners.push(fn); },
+    onLang: function(fn){ langListeners.push(fn); },
+    catalog: null
+  };
+  [['WCFavorites', 'wcFavPanel'], ['WCConverter', 'wcConvPanel'], ['WCAstro', 'wcAstroPanel'], ['WCGeoTime', 'wcGeoPanel'], ['WCRadio', 'wcRadioPanel']].forEach(function(f){
+    var mod = window[f[0]], host = document.getElementById(f[1]);
+    if (!mod || !host || !window.WCCities || !window.WCPicker){
+      console.warn('[World Clock] ' + f[0] + ' not started: a feature file is missing next to this module.');
+      return;
+    }
+    try { mod.init(WCCore, host); }
+    catch(e){ console.error('[World Clock] ' + f[0] + ' failed to start', e); setTimeout(function(){ throw e; }, 0); }
+  });
+
+  /* Language follows the app: the user picks it on the language screen after this
+     module has already loaded, so re-read MultiCalc.state.currentLang and translate
+     again every time the app asks (same hook MODULE-03 uses). */
+  function syncWorldClockLang(){
+    var l = window.MultiCalc && window.MultiCalc.state && window.MultiCalc.state.currentLang;
+    if (l === 'el' || l === 'en' || l === 'es') currentLang = l;
+    applyTranslations();
+  }
+  window.__mcExtraTranslators = window.__mcExtraTranslators || [];
+  window.__mcExtraTranslators.push(syncWorldClockLang);
+
+})();
+</script>
+</body>
+</html>
